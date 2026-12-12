@@ -31,7 +31,7 @@ android {
 
     // Clé de signature fournie par GitHub Actions (secrets du dépôt), jamais
     // présente dans le dépôt. Sans elle, l'APK est signé avec la clé de debug.
-    val ksFile = System.getenv("RBC_KEYSTORE_FILE")
+    val ksFile = System.getenv("RBC_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
     signingConfigs {
         if (ksFile != null) {
             create("release") {
