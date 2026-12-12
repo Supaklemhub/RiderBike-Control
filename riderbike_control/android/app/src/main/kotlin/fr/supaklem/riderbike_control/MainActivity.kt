@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -43,6 +44,12 @@ class MainActivity : FlutterActivity() {
                         result.success(a?.setName(call.argument<String>("name")) ?: false)
                     }
                     "model" -> result.success(Build.MODEL)
+                    // Écran gardé allumé pendant une sortie (données reçues de RiderBike).
+                    "keepScreenOn" -> {
+                        if (call.argument<Boolean>("on") == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        result.success(true)
+                    }
                     // Quitter : arrête le service (et sa notification) puis ferme l'appli.
                     "quit" -> {
                         stopService(Intent(this, RbForegroundService::class.java))

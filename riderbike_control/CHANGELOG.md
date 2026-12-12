@@ -1,5 +1,9 @@
 # Journal des versions — RiderBike Control
 
+## 0.2.0 — 2026-12-12
+- Écran de la sortie, comme un compagnon : RiderBike (0.3.8 et plus) envoie chaque seconde puissance, cible ERG, moyenne, cadence, cardio, vitesse, rapport (numéro et braquet), pente, temps, distance, reste du tour ou de la séance, temps restant du bloc et nom du bloc.
+- L'écran du téléphone reste allumé tant que les données arrivent.
+
 ## 0.1.2 — 2026-12-12
 - Le téléphone garde son nom Bluetooth : l'appli ne le renomme plus en « RiderBike Control » (le nom restait si l'appli était fermée de force, par exemple dans la voiture). RiderBike la trouve par son service OpenBikeControl.
 - Au lancement, si le téléphone s'appelle encore « RiderBike Control », son nom d'origine est rétabli (nom mémorisé, sinon le modèle, ex. « Pixel 8 Pro »).

@@ -16,6 +16,7 @@ import 'click/click_manager.dart';
 import 'click/zwift_protocol.dart' show ClickButton;
 import 'core/hub.dart';
 import 'core/log.dart';
+import 'core/ride_data.dart';
 import 'out/mywhoosh_link.dart';
 import 'out/obc_peripheral.dart';
 import 'version.dart';
@@ -57,7 +58,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final hub = Hub(log);
   late final clicks = ClickManager(hub, log, _refresh);
   late final whoosh = MyWhooshLink(log, _refresh);
-  late final obc = ObcPeripheral(log, _refresh);
+  final ride = RideData();
+  late final obc = ObcPeripheral(log, _refresh, ride);
+  Timer? _rideTimer;
+  bool _keepOn = false;
 
   SharedPreferences? _prefs;
   bool _whooshOn = true;
@@ -74,12 +78,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     hub.outputs.addAll([whoosh, obc]);
     hub.addListener(_refresh);
     log.addListener(_refresh);
+    ride.addListener(_onRide);
     log.add('RiderBike Control $appVersion');
     _init();
   }
 
+  /// Données de RiderBike : écran rafraîchi, gardé allumé tant qu'elles arrivent.
+  void _onRide() {
+    if (!mounted) return;
+    setState(() {});
+    _setKeepOn(true);
+    _rideTimer ??= Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!ride.fresh) {
+        _setKeepOn(false);
+        _rideTimer?.cancel();
+        _rideTimer = null;
+        if (mounted) setState(() {});
+      }
+    });
+  }
+
+  void _setKeepOn(bool on) {
+    if (on == _keepOn) return;
+    _keepOn = on;
+    _system.invokeMethod('keepScreenOn', {'on': on}).catchError((Object _) => null);
+  }
+
   @override
   void dispose() {
+    _rideTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -230,6 +257,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 padding: const EdgeInsets.all(12),
                 children: [
                   if (!_batteryOk) _batteryCard(),
+                  _rideCard(),
                   _shiftPad(),
                   const SizedBox(height: 8),
                   _lastPressCard(),
@@ -327,6 +355,95 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ],
       );
+
+  // ---------------------------------------------------------------- données de la sortie
+
+  Widget _metric(String label, String value, {String unit = '', Color? color}) => Expanded(
+        child: Container(
+          margin: const EdgeInsets.all(3),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+          decoration: BoxDecoration(color: const Color(0xFF22252C), borderRadius: BorderRadius.circular(12)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: color)),
+                if (unit.isNotEmpty) TextSpan(text: ' $unit', style: const TextStyle(fontSize: 13, color: Colors.white54)),
+              ])),
+            ),
+          ]),
+        ),
+      );
+
+  static Color _gradeColor(double g) => g < -1
+      ? const Color(0xFF8EC9F0)
+      : g < 2
+          ? const Color(0xFF9FDCB0)
+          : g < 4.5
+              ? const Color(0xFFF3D37A)
+              : g < 7
+                  ? const Color(0xFFF6A58A)
+                  : const Color(0xFFE48AA6);
+
+  Widget _rideCard() {
+    if (!ride.fresh) {
+      if (!obc.isClientConnected) return const SizedBox.shrink();
+      return _card('Sortie', [
+        const Text('En attente des données de RiderBike (version 0.3.8 ou plus, sortie ouverte).', style: TextStyle(color: Colors.white54)),
+      ]);
+    }
+    final r = ride;
+    final status = r.paused
+        ? 'En pause'
+        : r.stale
+            ? 'En attente du home trainer'
+            : r.label;
+    final remaining = r.workoutLeftS != null
+        ? _metric('Reste séance', formatClock(r.workoutLeftS!))
+        : _metric('Reste du tour', (r.lapLeftM / 1000).toStringAsFixed(2), unit: 'km');
+    return Card(
+      color: const Color(0xFF1A1C21),
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(status, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+            if (r.blockLeftS != null)
+              Text('bloc ${formatClock(r.blockLeftS!)}', style: const TextStyle(fontSize: 15, color: Color(0xFFF3D37A))),
+          ]),
+          const SizedBox(height: 6),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('${r.power}', style: const TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w800)),
+            const Padding(padding: EdgeInsets.only(left: 6, bottom: 8), child: Text('W', style: TextStyle(fontSize: 20, color: Colors.white54))),
+            const Spacer(),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (r.erg) Text('cible ${r.targetW} W', style: const TextStyle(fontSize: 18, color: Color(0xFF7FC4F2))),
+              Text('moy. ${r.avgPower} W', style: const TextStyle(fontSize: 15, color: Colors.white54)),
+            ]),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            _metric('Cadence', '${r.cadence}', unit: 'tr/min'),
+            _metric('Cardio', r.heartRate > 0 ? '${r.heartRate}' : '—', unit: 'bpm', color: const Color(0xFFF2A3B3)),
+            _metric('Vitesse', r.speedKmh.toStringAsFixed(1), unit: 'km/h'),
+          ]),
+          Row(children: [
+            _metric('Rapport', r.erg ? 'ERG' : '${r.gear}', unit: r.erg ? '' : '${r.ring}×${r.cog}'),
+            _metric('Pente', '${r.grade >= 0 ? '+' : ''}${r.grade.toStringAsFixed(1)}', unit: '%', color: _gradeColor(r.grade)),
+            _metric('Temps', formatClock(r.elapsedS)),
+          ]),
+          Row(children: [
+            _metric('Distance', (r.distanceM / 1000).toStringAsFixed(2), unit: 'km'),
+            remaining,
+          ]),
+        ]),
+      ),
+    );
+  }
 
   Widget _lastPressCard() => _card('Dernier bouton', [
         Text(hub.lastPress, style: const TextStyle(fontSize: 18)),
