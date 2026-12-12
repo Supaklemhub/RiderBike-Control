@@ -35,6 +35,23 @@ class RideData extends ChangeNotifier {
   String label = '';
   DateTime? updatedAt;
 
+  // Parcours (profil et carte), points régulièrement espacés en distance.
+  int courseLength = 0;
+  int courseHash = -1;
+  double minAlt = 0;
+  double maxAlt = 0;
+  List<double?> altitudes = const [];
+  List<double?> mapX = const [];
+  List<double?> mapZ = const [];
+
+  /// Toutes les trames du parcours sont arrivées.
+  bool get courseReady =>
+      altitudes.isNotEmpty && !altitudes.contains(null) && !mapX.contains(null) && !mapZ.contains(null);
+
+  /// Position sur le tour (0–1), d'après la distance restante.
+  double get lapFraction =>
+      courseLength <= 0 ? 0 : ((courseLength - lapLeftM) / courseLength).clamp(0.0, 1.0);
+
   /// Données reçues il y a moins de 5 s.
   bool get fresh => updatedAt != null && DateTime.now().difference(updatedAt!) < const Duration(seconds: 5);
 
@@ -77,6 +94,35 @@ class RideData extends ChangeNotifier {
         workoutLeftS = w == 0xffffff ? null : w;
       case 0x03:
         label = utf8.decode(v.sublist(1), allowMalformed: true);
+      case 0x04:
+        if (v.length < 11) return false;
+        final n = v[1];
+        final hash = u16(9);
+        final len = u24(2);
+        if (hash != courseHash || n != altitudes.length || len != courseLength) {
+          courseHash = hash;
+          courseLength = len;
+          altitudes = List<double?>.filled(n, null);
+          mapX = List<double?>.filled(n, null);
+          mapZ = List<double?>.filled(n, null);
+        }
+        minAlt = i16(5) / 10;
+        maxAlt = i16(7) / 10;
+      case 0x05:
+        if (v.length < 4) return false;
+        for (var j = 0; 2 + j * 2 + 1 < v.length; j++) {
+          final i = v[1] + j;
+          if (i < altitudes.length) altitudes[i] = minAlt + u16(2 + j * 2) / 10;
+        }
+      case 0x06:
+        if (v.length < 6) return false;
+        for (var j = 0; 2 + j * 4 + 3 < v.length; j++) {
+          final i = v[1] + j;
+          if (i < mapX.length) {
+            mapX[i] = i16(2 + j * 4).toDouble();
+            mapZ[i] = i16(4 + j * 4).toDouble();
+          }
+        }
       default:
         return false;
     }

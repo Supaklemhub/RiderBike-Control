@@ -1,4 +1,4 @@
-// RiderBike Control — écran unique.
+// RiderBike Control — écran de la sortie, page Réglages.
 //
 // Application dérivée de BikeControl (https://github.com/OpenBikeControl/bikecontrol),
 // Copyright (C) Jonas Bark. Distribuée sous licence GPL v3 (voir LICENSE à la
@@ -19,6 +19,7 @@ import 'core/log.dart';
 import 'core/ride_data.dart';
 import 'out/mywhoosh_link.dart';
 import 'out/obc_peripheral.dart';
+import 'ui/course_views.dart';
 import 'version.dart';
 
 void main() {
@@ -61,6 +62,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final ride = RideData();
   late final obc = ObcPeripheral(log, _refresh, ride);
   Timer? _rideTimer;
+  /// Prévient la page Réglages quand l'état change.
+  final _tick = ValueNotifier<int>(0);
   bool _keepOn = false;
 
   SharedPreferences? _prefs;
@@ -122,6 +125,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _refresh() {
     if (!mounted) return;
     setState(() {});
+    _tick.value++;
     _updateNotification();
   }
 
@@ -239,14 +243,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('RiderBike Control'),
         actions: [
-          TextButton.icon(
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Center(child: Text('v$appVersion', style: const TextStyle(color: Colors.white54))),
+          ),
+          IconButton(
+            tooltip: 'Réglages et journal',
+            icon: Badge(isLabelVisible: !_batteryOk, child: const Icon(Icons.settings)),
+            onPressed: _openSettings,
+          ),
+          IconButton(
+            tooltip: 'Quitter',
             onPressed: _quit,
             icon: const Icon(Icons.power_settings_new, color: Colors.redAccent),
-            label: const Text('Quitter', style: TextStyle(color: Colors.redAccent)),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text('v$appVersion', style: const TextStyle(color: Colors.white54))),
           ),
         ],
       ),
@@ -256,25 +265,96 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
-                  if (!_batteryOk) _batteryCard(),
+                  _statusStrip(),
+                  const SizedBox(height: 8),
                   _rideCard(),
+                  if (ride.fresh && ride.courseReady) ...[
+                    _profileCard(),
+                    _mapCard(),
+                  ],
                   _shiftPad(),
                   const SizedBox(height: 8),
-                  _lastPressCard(),
-                  _clicksCard(),
-                  _appsCard(),
-                  _logCard(),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Dérivé de BikeControl (Jonas Bark), licence GPL v3. Usage personnel.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
-                  ),
+                  if (hub.lastPress != '—')
+                    Text('Dernier bouton : ${hub.lastPress}',
+                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 13)),
                 ],
               ),
             ),
     );
   }
+
+  /// Réglages, applis pilotées et journal : page à part.
+  void _openSettings() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ValueListenableBuilder<int>(
+        valueListenable: _tick,
+        builder: (context, _, _) => Scaffold(
+          appBar: AppBar(title: const Text('Réglages')),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                if (!_batteryOk) _batteryCard(),
+                _lastPressCard(),
+                _clicksCard(),
+                _appsCard(),
+                _logCard(),
+                const SizedBox(height: 8),
+                const Text(
+                  'Dérivé de BikeControl (Jonas Bark), licence GPL v3. Usage personnel.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white38, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
+  /// État des liaisons en une ligne (le détail est dans Réglages).
+  Widget _statusStrip() {
+    Widget chip(String label, bool ok, {bool off = false}) => Container(
+          margin: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: const Color(0xFF1A1C21), borderRadius: BorderRadius.circular(20)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.circle, size: 10, color: off ? Colors.white24 : ok ? Colors.greenAccent : Colors.amberAccent),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(fontSize: 13)),
+          ]),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        chip('Click', clicks.right.state == LinkState.connected),
+        chip('RiderBike', obc.isClientConnected, off: !_obcOn),
+        chip('MyWhoosh', whoosh.isClientConnected, off: !_whooshOn),
+      ]),
+    );
+  }
+
+  Widget _graphCard(String title, double height, CustomPainter painter) => Card(
+        color: const Color(0xFF1A1C21),
+        margin: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            const SizedBox(height: 6),
+            SizedBox(height: height, width: double.infinity, child: CustomPaint(painter: painter)),
+          ]),
+        ),
+      );
+
+  Widget _profileCard() => _graphCard(
+        'Dénivelé · tour de ${(ride.courseLength / 1000).toStringAsFixed(1)} km · reste ${(ride.lapLeftM / 1000).toStringAsFixed(2)} km',
+        130,
+        ProfilePainter(ride),
+      );
+
+  Widget _mapCard() => _graphCard('Carte', 220, MapPainter(ride));
 
   Widget _card(String title, List<Widget> children) => Card(
         color: const Color(0xFF1A1C21),
@@ -378,21 +458,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
 
-  static Color _gradeColor(double g) => g < -1
-      ? const Color(0xFF8EC9F0)
-      : g < 2
-          ? const Color(0xFF9FDCB0)
-          : g < 4.5
-              ? const Color(0xFFF3D37A)
-              : g < 7
-                  ? const Color(0xFFF6A58A)
-                  : const Color(0xFFE48AA6);
-
   Widget _rideCard() {
     if (!ride.fresh) {
-      if (!obc.isClientConnected) return const SizedBox.shrink();
       return _card('Sortie', [
-        const Text('En attente des données de RiderBike (version 0.3.8 ou plus, sortie ouverte).', style: TextStyle(color: Colors.white54)),
+        Text(
+          obc.isClientConnected
+              ? 'En attente des données de RiderBike (version 0.3.9 ou plus).'
+              : 'Ouvrez RiderBike sur l’iPad, onglet Capteurs › Télécommande › Connecter (ou « Reconnecter tout »).',
+          style: const TextStyle(color: Colors.white54),
+        ),
       ]);
     }
     final r = ride;
@@ -433,7 +507,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ]),
           Row(children: [
             _metric('Rapport', r.erg ? 'ERG' : '${r.gear}', unit: r.erg ? '' : '${r.ring}×${r.cog}'),
-            _metric('Pente', '${r.grade >= 0 ? '+' : ''}${r.grade.toStringAsFixed(1)}', unit: '%', color: _gradeColor(r.grade)),
+            _metric('Pente', '${r.grade >= 0 ? '+' : ''}${r.grade.toStringAsFixed(1)}', unit: '%', color: gradeColor(r.grade)),
             _metric('Temps', formatClock(r.elapsedS)),
           ]),
           Row(children: [

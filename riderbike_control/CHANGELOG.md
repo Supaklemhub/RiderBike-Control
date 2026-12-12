@@ -1,5 +1,10 @@
 # Journal des versions — RiderBike Control
 
+## 0.3.0 — 2026-12-12
+- Écran principal consacré à la sortie : chiffres, **profil du dénivelé** (coloré selon la pente, position et altitude) et **carte** du parcours avec la position, boutons − / +, état des liaisons sur une ligne.
+- Réglages à part (icône ⚙ en haut) : Zwift Click et réglage des boutons, applis pilotées, batterie, journal.
+- Le parcours est envoyé par RiderBike 0.3.10 (à la connexion, puis toutes les minutes).
+
 ## 0.2.0 — 2026-12-12
 - Écran de la sortie, comme un compagnon : RiderBike (0.3.8 et plus) envoie chaque seconde puissance, cible ERG, moyenne, cadence, cardio, vitesse, rapport (numéro et braquet), pente, temps, distance, reste du tour ou de la séance, temps restant du bloc et nom du bloc.
 - L'écran du téléphone reste allumé tant que les données arrivent.

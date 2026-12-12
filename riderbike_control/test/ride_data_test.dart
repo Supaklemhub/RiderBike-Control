@@ -39,4 +39,22 @@ void main() {
     expect(r.apply([0x09]), isFalse);
     expect(r.fresh, isFalse);
   });
+
+  test('parcours (0x04, 0x05, 0x06) et position sur le tour', () {
+    final r = RideData();
+    // 2 points, 1000 m, altitudes 80–120 m, empreinte 0x1234.
+    r.apply([0x04, 2, 0xE8, 0x03, 0x00, 0x20, 0x03, 0xB0, 0x04, 0x34, 0x12]);
+    expect(r.courseReady, isFalse);
+    r.apply([0x05, 0, 0, 0, 0x90, 0x01]); // 0 et 400 dm au-dessus du minimum
+    r.apply([0x06, 0, 0x0A, 0x00, 0xF6, 0xFF, 0x14, 0x00, 0x00, 0x00]); // (10, −10), (20, 0)
+    expect(r.courseReady, isTrue);
+    expect(r.altitudes, [80.0, 120.0]);
+    expect(r.mapX, [10.0, 20.0]);
+    expect(r.mapZ, [-10.0, 0.0]);
+    r.apply([0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0xFA, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]); // reste 250 m
+    expect(r.lapFraction, closeTo(0.75, 1e-9));
+    // Même parcours renvoyé : les points déjà reçus sont gardés.
+    r.apply([0x04, 2, 0xE8, 0x03, 0x00, 0x20, 0x03, 0xB0, 0x04, 0x34, 0x12]);
+    expect(r.courseReady, isTrue);
+  });
 }
