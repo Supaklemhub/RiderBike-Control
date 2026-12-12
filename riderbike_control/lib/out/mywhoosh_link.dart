@@ -20,6 +20,8 @@ class MyWhooshLink implements Output {
   final void Function() onChange;
 
   ServerSocket? _server;
+  bool verbose = false;
+  final Map<String, int> _seen = {};
   Socket? _client;
   String? clientAddress;
 
@@ -52,6 +54,7 @@ class MyWhooshLink implements Output {
     _client = socket;
     clientAddress = socket.remoteAddress.address.replaceFirst('::ffff:', '');
     socket.setOption(SocketOption.tcpNoDelay, true);
+    _seen.clear();
     log.add('MyWhoosh connecté ($clientAddress)');
     onChange();
     previous?.destroy();
@@ -63,7 +66,18 @@ class MyWhooshLink implements Output {
         } catch (_) {
           text = '${data.length} octets';
         }
-        if (text.isNotEmpty) log.add('MyWhoosh → $text');
+        if (text.isEmpty) return;
+        if (verbose) {
+          log.add('MyWhoosh → $text');
+          return;
+        }
+        // MyWhoosh répète ses demandes chaque seconde : une ligne par type.
+        final types = RegExp(r'"connectAppSendMessageType"\s*:\s*"([^"]*)"').allMatches(text).map((m) => m.group(1)!);
+        for (final t in types.isEmpty ? ['message'] : types) {
+          final n = (_seen[t] ?? 0) + 1;
+          _seen[t] = n;
+          if (n == 1) log.add('MyWhoosh → $t (suivants masqués, voir « Trames détaillées »)');
+        }
       },
       onDone: () => _lost(socket),
       onError: (Object e) => _lost(socket, e),

@@ -1,5 +1,9 @@
 # Journal des versions — RiderBike Control
 
+## 0.1.1 — 2026-12-12
+- Boutons du Click réglables (« Réglage des boutons ») : par exemple Y = vitesse −. Réglage conservé.
+- Journal MyWhoosh allégé : une ligne par type de message (le détail reste visible avec « Trames détaillées »).
+
 ## 0.1.0 — 2026-12-12
 - Première version : une appli Android minimale dérivée de BikeControl (GPL v3), sans achats, comptes ni statistiques.
 - Gros boutons **+ / −** à l'écran (vitesse virtuelle), et boutons gauche / droite / demi-tour.

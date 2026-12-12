@@ -43,20 +43,23 @@ class ClickSide {
   bool busy = false;
 }
 
-/// Bouton physique → action.
-RbAction? actionFor(ClickButton b) => switch (b) {
-      ClickButton.plus => RbAction.shiftUp,
-      ClickButton.b => RbAction.shiftDown,
-      ClickButton.minus => RbAction.shiftDown,
-      ClickButton.a => RbAction.select,
-      ClickButton.y => RbAction.menu,
-      ClickButton.z => RbAction.back,
-      ClickButton.left => RbAction.steerLeft,
-      ClickButton.right => RbAction.steerRight,
-      ClickButton.up => RbAction.up,
-      ClickButton.down => RbAction.down,
-      _ => null,
-    };
+/// Correspondance par défaut bouton physique → action (modifiable dans l'appli).
+const Map<ClickButton, RbAction?> defaultMapping = {
+  ClickButton.plus: RbAction.shiftUp,
+  ClickButton.b: RbAction.shiftDown,
+  ClickButton.a: RbAction.select,
+  ClickButton.y: RbAction.menu,
+  ClickButton.z: RbAction.back,
+  ClickButton.minus: RbAction.shiftDown,
+  ClickButton.left: RbAction.steerLeft,
+  ClickButton.right: RbAction.steerRight,
+  ClickButton.up: RbAction.up,
+  ClickButton.down: RbAction.down,
+};
+
+/// Boutons réglables, côté droit puis côté gauche.
+const rightButtons = [ClickButton.plus, ClickButton.b, ClickButton.a, ClickButton.y, ClickButton.z];
+const leftButtons = [ClickButton.minus, ClickButton.up, ClickButton.down, ClickButton.left, ClickButton.right];
 
 class ClickManager {
   ClickManager(this.hub, this.log, this.onChange);
@@ -70,6 +73,9 @@ class ClickManager {
 
   bool running = false;
   bool leftEnabled = false;
+  final Map<ClickButton, RbAction?> mapping = Map.of(defaultMapping);
+
+  RbAction? actionFor(ClickButton b) => mapping[b];
   bool verbose = false;
   bool _scanning = false;
   Timer? _watchdog;

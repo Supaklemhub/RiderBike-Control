@@ -13,6 +13,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'click/click_manager.dart';
+import 'click/zwift_protocol.dart' show ClickButton;
 import 'core/hub.dart';
 import 'core/log.dart';
 import 'out/mywhoosh_link.dart';
@@ -103,6 +104,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _obcOn = _prefs!.getBool('obc') ?? true;
     clicks.leftEnabled = _prefs!.getBool('left') ?? false;
     clicks.verbose = _prefs!.getBool('verbose') ?? false;
+    whoosh.verbose = clicks.verbose;
+    for (final b in [...rightButtons, ...leftButtons]) {
+      final saved = _prefs!.getString('map_${b.name}');
+      if (saved == null) continue;
+      clicks.mapping[b] = saved == 'none' ? null : RbAction.values.where((a) => a.name == saved).firstOrNull;
+    }
 
     final statuses = await [
       Permission.bluetoothScan,
@@ -328,8 +335,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _clicksCard() => _card('Zwift Click v2', [
         _sideRow(clicks.right),
-        const Text('+ : vitesse +   ·   B : vitesse −   ·   A, Y, Z : valider, menu, retour',
-            style: TextStyle(color: Colors.white54, fontSize: 13)),
+        Text(_mappingSummary(rightButtons), style: const TextStyle(color: Colors.white54, fontSize: 13)),
+        _mappingEditor(),
         const Divider(height: 20),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -343,6 +350,59 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         if (clicks.leftEnabled) _sideRow(clicks.left),
       ]);
+
+  String _mappingSummary(List<ClickButton> buttons) => buttons
+      .map((b) => '${b.label} : ${clicks.mapping[b]?.label ?? '—'}')
+      .join('   ·   ');
+
+  Widget _mappingEditor() => Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Réglage des boutons'),
+          children: [
+            for (final b in [...rightButtons, if (clicks.leftEnabled) ...leftButtons])
+              Row(
+                children: [
+                  SizedBox(
+                    width: 130,
+                    child: Text('${rightButtons.contains(b) ? 'Droit' : 'Gauche'}  ${b.label}'),
+                  ),
+                  Expanded(
+                    child: DropdownButton<RbAction?>(
+                      isExpanded: true,
+                      value: clicks.mapping[b],
+                      items: [
+                        const DropdownMenuItem<RbAction?>(value: null, child: Text('Aucune action')),
+                        for (final a in RbAction.values) DropdownMenuItem<RbAction?>(value: a, child: Text(a.label)),
+                      ],
+                      onChanged: (a) {
+                        setState(() => clicks.mapping[b] = a);
+                        _prefs?.setString('map_${b.name}', a?.name ?? 'none');
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () {
+                  setState(() {
+                    clicks.mapping
+                      ..clear()
+                      ..addAll(defaultMapping);
+                  });
+                  for (final b in [...rightButtons, ...leftButtons]) {
+                    _prefs?.remove('map_${b.name}');
+                  }
+                },
+                child: const Text('Valeurs par défaut'),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _appsCard() => _card('Applis pilotées', [
         SwitchListTile(
@@ -388,7 +448,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             title: const Text('Trames détaillées'),
             value: clicks.verbose,
             onChanged: (v) async {
-              setState(() => clicks.verbose = v);
+              setState(() {
+                clicks.verbose = v;
+                whoosh.verbose = v;
+              });
               await _setPref('verbose', v);
             },
           ),
