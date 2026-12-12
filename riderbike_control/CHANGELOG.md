@@ -1,5 +1,11 @@
 # Journal des versions — RiderBike Control
 
+## 0.1.2 — 2026-12-12
+- Le téléphone garde son nom Bluetooth : l'appli ne le renomme plus en « RiderBike Control » (le nom restait si l'appli était fermée de force, par exemple dans la voiture). RiderBike la trouve par son service OpenBikeControl.
+- Au lancement, si le téléphone s'appelle encore « RiderBike Control », son nom d'origine est rétabli (nom mémorisé, sinon le modèle, ex. « Pixel 8 Pro »).
+- Bouton **Quitter** (en haut) : arrête les manettes, MyWhoosh, l'annonce Bluetooth, le service et sa notification, puis ferme l'appli.
+- Fermer l'appli depuis les applis récentes arrête aussi le service.
+
 ## 0.1.1 — 2026-12-12
 - Boutons du Click réglables (« Réglage des boutons ») : par exemple Y = vitesse −. Réglage conservé.
 - Journal MyWhoosh allégé : une ligne par type de message (le détail reste visible avec « Trames détaillées »).

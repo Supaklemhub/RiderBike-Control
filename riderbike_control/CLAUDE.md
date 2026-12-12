@@ -8,7 +8,8 @@ Appli Android minimale (Flutter) dans le sous-dossier `riderbike_control/` du fo
 - Click v2 : côté droit par défaut (jamais verrouillé par Zwift). Côté gauche en option, redémarré (opcode RESET 0x18) quand il envoie `ff 05 00 ea/fa 05`.
 - Boutons : réglables dans l’appli (préférences `map_<bouton>`). Défauts : + → vitesse +, B → vitesse −, − (gauche) → vitesse −, A/Y/Z → valider/menu/retour, croix gauche → direction / haut / bas.
 - MyWhoosh Link : MyWhoosh envoie chaque seconde des messages JSON préfixés (Authentication, RequestConnectedDevices). BikeControl n’y répond pas ; nous non plus. Journal : une ligne par type.
-- Sorties : MyWhoosh Link (TCP 21587, JSON par ligne) et OpenBikeControl BLE (service d273f680-…, nom « RiderBike Control », UUID dans la réponse de scan).
+- Sorties : MyWhoosh Link (TCP 21587, JSON par ligne) et OpenBikeControl BLE (service d273f680-…, UUID dans la réponse de scan).
+- Nom Bluetooth : ne jamais renommer l'adaptateur du téléphone (universal_ble le fait si `localName` diffère du nom actuel, et le nom reste si l'appli est tuée). On annonce avec le nom actuel du téléphone ; au lancement, si le nom vaut encore « RiderBike Control » (0.1.0–0.1.1), on rétablit le nom mémorisé (`bt_name`) ou `Build.MODEL`. Bouton Quitter : arrêt complet (`quit` → stopService + finishAndRemoveTask).
 - Paquet Android `fr.supaklem.riderbikecontrol` (s'installe à côté de BikeControl).
 - Interface en français. Version dans `pubspec.yaml` ET `lib/version.dart` (le workflow vérifie qu'elles correspondent), entrée dans `CHANGELOG.md`.
 - Signature : secrets `RBC_KEYSTORE_B64`, `RBC_KEYSTORE_PASSWORD`, `RBC_KEY_ALIAS`, `RBC_KEY_PASSWORD`, créés par `generate-signing-key.yml`. Jamais dans le dépôt.

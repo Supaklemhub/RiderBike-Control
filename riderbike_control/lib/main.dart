@@ -133,10 +133,41 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await _checkBattery();
     await _loadIp();
 
+    await _fixBluetoothName();
     await clicks.start();
     if (_whooshOn) await whoosh.start();
     if (_obcOn) await obc.start();
     setState(() => _ready = true);
+  }
+
+  /// Remet le vrai nom Bluetooth du téléphone si une ancienne version l'a laissé à
+  /// « RiderBike Control », et le mémorise pour la suite.
+  Future<void> _fixBluetoothName() async {
+    try {
+      var name = await _system.invokeMethod<String>('btName');
+      if (name == ObcPeripheral.legacyName) {
+        final target = _prefs!.getString('bt_name') ?? await _system.invokeMethod<String>('model') ?? 'Android';
+        final ok = await _system.invokeMethod<bool>('setBtName', {'name': target}) ?? false;
+        log.add(ok ? 'Nom Bluetooth du téléphone rétabli : « $target »' : 'Impossible de rétablir le nom Bluetooth (Paramètres › Appareils connectés)');
+        if (ok) name = target;
+      } else if (name != null && name.isNotEmpty) {
+        await _prefs!.setString('bt_name', name);
+      }
+      ObcPeripheral.localName = name == ObcPeripheral.legacyName ? null : name;
+    } catch (e) {
+      log.add('Nom Bluetooth illisible : $e');
+    }
+  }
+
+  /// Quitter : coupe les manettes, MyWhoosh, l'annonce Bluetooth, le service, puis ferme.
+  Future<void> _quit() async {
+    log.add('Arrêt complet…');
+    try {
+      await clicks.stop();
+      await whoosh.stop();
+      await obc.stop();
+    } catch (_) {}
+    await _system.invokeMethod('quit').catchError((Object _) => null);
   }
 
   Future<void> _checkBattery() async {
@@ -181,6 +212,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('RiderBike Control'),
         actions: [
+          TextButton.icon(
+            onPressed: _quit,
+            icon: const Icon(Icons.power_settings_new, color: Colors.redAccent),
+            label: const Text('Quitter', style: TextStyle(color: Colors.redAccent)),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Center(child: Text('v$appVersion', style: const TextStyle(color: Colors.white54))),
@@ -427,7 +463,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ? 'Arrêté'
               : obc.isClientConnected
                   ? 'Connecté${obc.appName != null ? ' à ${obc.appName}' : ''}'
-                  : 'Visible en Bluetooth sous « ${ObcPeripheral.localName} »'),
+                  : 'Visible en Bluetooth${ObcPeripheral.localName != null ? ' sous « ${ObcPeripheral.localName} »' : ''} (service OpenBikeControl)'),
           value: _obcOn,
           onChanged: (v) async {
             setState(() => _obcOn = v);

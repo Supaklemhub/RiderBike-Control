@@ -77,6 +77,13 @@ class RbForegroundService : Service() {
         return START_NOT_STICKY
     }
 
+    // Appli balayée depuis les applis récentes : tout s'arrête (pas de service orphelin).
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopForeground(true)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         wakeLock?.release()
         wakeLock = null

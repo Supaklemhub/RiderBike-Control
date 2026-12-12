@@ -2,6 +2,8 @@
 // Licence GPL v3.
 package fr.supaklem.riderbike_control
 
+import android.bluetooth.BluetoothManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -30,6 +32,22 @@ class MainActivity : FlutterActivity() {
                     "stopService" -> {
                         stopService(Intent(this, RbForegroundService::class.java))
                         result.success(true)
+                    }
+                    // Nom Bluetooth du téléphone (lecture / remise en place).
+                    "btName" -> {
+                        val a = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+                        result.success(a?.name)
+                    }
+                    "setBtName" -> {
+                        val a = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+                        result.success(a?.setName(call.argument<String>("name")) ?: false)
+                    }
+                    "model" -> result.success(Build.MODEL)
+                    // Quitter : arrête le service (et sa notification) puis ferme l'appli.
+                    "quit" -> {
+                        stopService(Intent(this, RbForegroundService::class.java))
+                        result.success(true)
+                        finishAndRemoveTask()
                     }
                     "isIgnoringBattery" -> {
                         val pm = getSystemService(POWER_SERVICE) as PowerManager

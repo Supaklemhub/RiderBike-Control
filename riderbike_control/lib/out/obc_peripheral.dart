@@ -46,7 +46,12 @@ String? decodeObcAppInfo(List<int> v) {
 class ObcPeripheral implements Output {
   ObcPeripheral(this.log, this.onChange);
 
-  static const localName = 'RiderBike Control';
+  /// Ancien nom d'annonce (0.1.0–0.1.1) : il renommait le Bluetooth du téléphone, et le nom
+  /// restait si l'appli était tuée. RiderBike trouve l'appli par son service, pas par son nom.
+  static const legacyName = 'RiderBike Control';
+
+  /// Nom annoncé : le nom actuel du téléphone (ainsi le Bluetooth n'est jamais renommé).
+  static String? localName;
   final AppLog log;
   final void Function() onChange;
 
@@ -114,7 +119,7 @@ class ObcPeripheral implements Output {
       );
       await _advertise();
       isRunning = true;
-      log.add('OpenBikeControl : annonce Bluetooth « $localName » active');
+      log.add('OpenBikeControl : annonce Bluetooth active${localName != null ? ' (« $localName »)' : ''}');
     } catch (e) {
       log.add('OpenBikeControl : échec du démarrage ($e)');
     }
