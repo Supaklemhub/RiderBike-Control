@@ -12,12 +12,14 @@ Appli Android minimale (Flutter) dans le sous-dossier `riderbike_control/` du fo
 - Nom Bluetooth : ne jamais renommer l'adaptateur du téléphone (universal_ble le fait si `localName` diffère du nom actuel, et le nom reste si l'appli est tuée). On annonce avec le nom actuel du téléphone ; au lancement, si le nom vaut encore « RiderBike Control » (0.1.0–0.1.1), on rétablit le nom mémorisé (`bt_name`) ou `Build.MODEL`. Bouton Quitter : arrêt complet (`quit` → stopService + finishAndRemoveTask).
 - Écran de la sortie (0.2.0) : RiderBike écrit dans une caractéristique maison `5242c001-7a2e-4c51-9e0b-52696465724b` ajoutée au service OpenBikeControl (hors protocole) trois trames ≤ 20 octets (0x01 instantané, 0x02 cumuls, 0x03 libellé), décodées par `lib/core/ride_data.dart` (testé). Même format que `telemetryFrames` dans `RiderBike/src/ble/obc.ts`. Écran gardé allumé (`keepScreenOn`) tant que les données arrivent.
 - 0.3.0 : écran principal = sortie (`_rideCard`, `ProfilePainter`, `MapPainter` dans `lib/ui/course_views.dart`) ; Réglages et journal sur une page à part (`_openSettings`, rafraîchie par `_tick`). Parcours : trames 0x04 (en-tête, empreinte), 0x05 (altitudes), 0x06 (carte), voir `courseFrames` dans RiderBike.
+- 0.4.0 : thème verre (`lib/ui/glass.dart` : `GlassBackground`, `GlassCard`, `RingPainter`), écran sans défilement ; musique via `MediaBridge.kt` (service `MediaListener` = accès aux notifications, `MediaSessionManager.getActiveSessions`, Spotify en priorité) et `lib/core/media.dart` (sondage 1 s, pochette quand le titre change). Pas de SDK Spotify (il faudrait une clé client).
 - Paquet Android `fr.supaklem.riderbikecontrol` (s'installe à côté de BikeControl).
 - Interface en français. Version dans `pubspec.yaml` ET `lib/version.dart` (le workflow vérifie qu'elles correspondent), entrée dans `CHANGELOG.md`.
 - Signature : secrets `RBC_KEYSTORE_B64`, `RBC_KEYSTORE_PASSWORD`, `RBC_KEY_ALIAS`, `RBC_KEY_PASSWORD`, créés par `generate-signing-key.yml`. Jamais dans le dépôt.
 - Les workflows hérités (build, metadata, patch, web) ne se déclenchent pas sur nos fichiers (web.yml ne surveille que lib/**, etc.).
 
 ## Non vérifié sur le matériel
+- Encart musique (0.4.0) : accès aux notifications, commandes Spotify ; tenue de l'écran sur le Pixel 8 Pro.
 - Tenue de connexion du Click droit sur 30 min, écran éteint.
 - Découverte du téléphone par MyWhoosh sur l'iPad (même Wi-Fi).
 - Redémarrage du côté gauche.

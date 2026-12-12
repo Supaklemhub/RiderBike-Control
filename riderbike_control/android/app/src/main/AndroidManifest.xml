@@ -45,6 +45,16 @@
             android:name=".RbForegroundService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice"/>
+        <!-- Accès aux notifications : sert seulement à lire la musique en cours (Spotify). -->
+        <service
+            android:name=".MediaListener"
+            android:exported="true"
+            android:label="RiderBike Control (musique)"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -57,6 +67,7 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <package android:name="com.spotify.music"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

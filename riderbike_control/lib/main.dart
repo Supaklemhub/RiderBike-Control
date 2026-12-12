@@ -19,7 +19,9 @@ import 'core/log.dart';
 import 'core/ride_data.dart';
 import 'out/mywhoosh_link.dart';
 import 'out/obc_peripheral.dart';
+import 'core/media.dart';
 import 'ui/course_views.dart';
+import 'ui/glass.dart';
 import 'version.dart';
 
 void main() {
@@ -60,6 +62,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final clicks = ClickManager(hub, log, _refresh);
   late final whoosh = MyWhooshLink(log, _refresh);
   final ride = RideData();
+  final media = MediaInfo();
   late final obc = ObcPeripheral(log, _refresh, ride);
   Timer? _rideTimer;
   /// Prévient la page Réglages quand l'état change.
@@ -82,6 +85,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     hub.addListener(_refresh);
     log.addListener(_refresh);
     ride.addListener(_onRide);
+    media.addListener(_refresh);
+    media.start();
     log.add('RiderBike Control $appVersion');
     _init();
   }
@@ -110,6 +115,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     _rideTimer?.cancel();
+    media.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -119,6 +125,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _checkBattery();
       _loadIp();
+      media.start();
+    } else if (state == AppLifecycleState.paused) {
+      media.stop();
     }
   }
 
@@ -240,48 +249,68 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('RiderBike Control'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Center(child: Text('v$appVersion', style: const TextStyle(color: Colors.white54))),
-          ),
-          IconButton(
-            tooltip: 'Réglages et journal',
-            icon: Badge(isLabelVisible: !_batteryOk, child: const Icon(Icons.settings)),
-            onPressed: _openSettings,
-          ),
-          IconButton(
-            tooltip: 'Quitter',
-            onPressed: _quit,
-            icon: const Icon(Icons.power_settings_new, color: Colors.redAccent),
-          ),
-        ],
-      ),
-      body: !_ready
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.all(12),
-                children: [
-                  _statusStrip(),
-                  const SizedBox(height: 8),
-                  _rideCard(),
-                  if (ride.fresh && ride.courseReady) ...[
-                    _profileCard(),
-                    _mapCard(),
-                  ],
-                  _shiftPad(),
-                  const SizedBox(height: 8),
-                  if (hub.lastPress != '—')
-                    Text('Dernier bouton : ${hub.lastPress}',
-                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 13)),
-                ],
+      backgroundColor: Glass.bg,
+      body: GlassBackground(
+        child: !_ready
+            ? const Center(child: CircularProgressIndicator())
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _header(),
+                      const SizedBox(height: 8),
+                      _statusStrip(),
+                      const SizedBox(height: 8),
+                      // Partie centrale : défile seulement si l'écran est trop petit.
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, box) => SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minHeight: box.maxHeight),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                _rideCard(),
+                                const SizedBox(height: 8),
+                                if (ride.fresh && ride.courseReady) ...[
+                                  _profileCard(),
+                                  const SizedBox(height: 8),
+                                ],
+                                SizedBox(
+                                  height: 150,
+                                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                    if (ride.fresh && ride.courseReady) ...[
+                                      Expanded(child: _mapCard()),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    Expanded(child: _mediaCard()),
+                                  ]),
+                                ),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _shiftPad(),
+                    ],
+                  ),
+                ),
               ),
-            ),
+      ),
     );
   }
+
+  Widget _header() => Row(children: [
+        const Expanded(
+          child: Text('RiderBike Control', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+        ),
+        Text('v$appVersion', style: const TextStyle(color: Glass.text3, fontSize: 12)),
+        const SizedBox(width: 8),
+        GlassIconButton(icon: Icons.tune, tooltip: 'Réglages et journal', badge: !_batteryOk, onTap: _openSettings),
+        const SizedBox(width: 8),
+        GlassIconButton(icon: Icons.power_settings_new, tooltip: 'Quitter', color: const Color(0xFFFF8A80), onTap: _quit),
+      ]);
 
   /// Réglages, applis pilotées et journal : page à part.
   void _openSettings() {
@@ -313,48 +342,111 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ));
   }
 
-  /// État des liaisons en une ligne (le détail est dans Réglages).
   Widget _statusStrip() {
-    Widget chip(String label, bool ok, {bool off = false}) => Container(
-          margin: const EdgeInsets.only(right: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(color: const Color(0xFF1A1C21), borderRadius: BorderRadius.circular(20)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.circle, size: 10, color: off ? Colors.white24 : ok ? Colors.greenAccent : Colors.amberAccent),
-            const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 13)),
-          ]),
-        );
+    Color dot(bool ok, {bool off = false}) => off ? Colors.white24 : ok ? const Color(0xFF9FDCB0) : const Color(0xFFF3D37A);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: [
-        chip('Click', clicks.right.state == LinkState.connected),
-        chip('RiderBike', obc.isClientConnected, off: !_obcOn),
-        chip('MyWhoosh', whoosh.isClientConnected, off: !_whooshOn),
+        GlassChip(label: 'Click', dot: dot(clicks.right.state == LinkState.connected)),
+        GlassChip(label: 'RiderBike', dot: dot(obc.isClientConnected, off: !_obcOn)),
+        GlassChip(label: 'MyWhoosh', dot: dot(whoosh.isClientConnected, off: !_whooshOn)),
+        if (hub.lastPress != '—') Text('  ${hub.lastPress}', style: const TextStyle(color: Glass.text3, fontSize: 12)),
       ]),
     );
   }
 
-  Widget _graphCard(String title, double height, CustomPainter painter) => Card(
-        color: const Color(0xFF1A1C21),
-        margin: const EdgeInsets.only(bottom: 10),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-            const SizedBox(height: 6),
-            SizedBox(height: height, width: double.infinity, child: CustomPaint(painter: painter)),
-          ]),
-        ),
+  Widget _graphCard(String title, double height, CustomPainter painter) => GlassCard(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Glass.text3, fontSize: 11.5)),
+          const SizedBox(height: 4),
+          SizedBox(height: height, width: double.infinity, child: CustomPaint(painter: painter)),
+        ]),
       );
 
   Widget _profileCard() => _graphCard(
-        'Dénivelé · tour de ${(ride.courseLength / 1000).toStringAsFixed(1)} km · reste ${(ride.lapLeftM / 1000).toStringAsFixed(2)} km',
-        130,
+        'Dénivelé · ${(ride.courseLength / 1000).toStringAsFixed(1)} km · reste ${(ride.lapLeftM / 1000).toStringAsFixed(2)} km',
+        78,
         ProfilePainter(ride),
       );
 
-  Widget _mapCard() => _graphCard('Carte', 220, MapPainter(ride));
+  Widget _mapCard() => GlassCard(padding: const EdgeInsets.all(8), child: CustomPaint(painter: MapPainter(ride), child: const SizedBox.expand()));
+
+  /// Musique en cours (Spotify ou autre lecteur) : titre, pochette, commandes.
+  Widget _mediaCard() {
+    final m = media;
+    Widget btn(IconData i, String cmd, {double size = 26}) => IconButton(
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            m.command(cmd);
+          },
+          icon: Icon(i, size: size),
+        );
+    if (!m.access) {
+      return GlassCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Row(children: [Icon(Icons.music_note, size: 18, color: Glass.accent), SizedBox(width: 6), Text('Musique', style: TextStyle(fontWeight: FontWeight.w600))]),
+          const SizedBox(height: 6),
+          const Text('Spotify ici : autorisez l’accès aux notifications.', style: TextStyle(color: Glass.text2, fontSize: 12)),
+          const Spacer(),
+          FilledButton.tonal(onPressed: m.openAccess, child: const Text('Autoriser')),
+        ]),
+      );
+    }
+    if (!m.active) {
+      return GlassCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [Icon(Icons.music_note, size: 18, color: Glass.accent), SizedBox(width: 6), Text('Musique', style: TextStyle(fontWeight: FontWeight.w600))]),
+          const SizedBox(height: 6),
+          const Text('Rien en lecture.', style: TextStyle(color: Glass.text2, fontSize: 12)),
+          const Spacer(),
+          Row(children: [
+            FilledButton.tonal(onPressed: () => m.command('open'), child: const Text('Spotify')),
+            const Spacer(),
+            btn(Icons.play_arrow_rounded, 'play'),
+          ]),
+        ]),
+      );
+    }
+    final progress = m.durationMs > 0 ? (m.positionMs / m.durationMs).clamp(0.0, 1.0) : 0.0;
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: m.art != null
+                  ? Image.memory(m.art!, fit: BoxFit.cover, gaplessPlayback: true)
+                  : Container(color: Colors.white10, child: const Icon(Icons.music_note, color: Glass.accent)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.15)),
+              Text(m.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Glass.text2)),
+            ]),
+          ),
+        ]),
+        const Spacer(),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(value: progress, minHeight: 3, backgroundColor: Colors.white12, color: Glass.accent2),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          btn(Icons.skip_previous_rounded, 'previous'),
+          btn(m.playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, m.playing ? 'pause' : 'play', size: 34),
+          btn(Icons.skip_next_rounded, 'next'),
+        ]),
+      ]),
+    );
+  }
 
   Widget _card(String title, List<Widget> children) => Card(
         color: const Color(0xFF1A1C21),
@@ -386,32 +478,45 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
 
-  Widget _bigButton(String label, RbAction action, Color color) => Expanded(
+  Widget _bigButton(String label, RbAction action, List<Color> colors) => Expanded(
         child: SizedBox(
-          height: 120,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: color,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          height: 70,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
             ),
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              hub.tap(action);
-            },
-            child: Text(label, style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w700, color: Colors.white)),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  hub.tap(action);
+                },
+                child: Center(child: Text(label, style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w600, color: Colors.white))),
+              ),
+            ),
           ),
         ),
       );
 
   Widget _smallButton(String label, RbAction action) => Expanded(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 3),
           child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              foregroundColor: Glass.accent2,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+            ),
             onPressed: () {
               HapticFeedback.selectionClick();
               hub.tap(action);
             },
-            child: Text(label),
+            child: Text(label, style: const TextStyle(fontSize: 13)),
           ),
         ),
       );
@@ -420,12 +525,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              _bigButton('−', RbAction.shiftDown, const Color(0xFF2B4C7E)),
-              const SizedBox(width: 12),
-              _bigButton('+', RbAction.shiftUp, const Color(0xFFD2551B)),
+              _bigButton('−', RbAction.shiftDown, const [Color(0xFF34445E), Color(0xFF232B3A)]),
+              const SizedBox(width: 10),
+              _bigButton('+', RbAction.shiftUp, const [Color(0xFFE0703F), Color(0xFF9C3B2A)]),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Row(
             children: [
               _smallButton('◀ Gauche', RbAction.steerLeft),
@@ -439,35 +544,38 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // ---------------------------------------------------------------- données de la sortie
 
   Widget _metric(String label, String value, {String unit = '', Color? color}) => Expanded(
-        child: Container(
-          margin: const EdgeInsets.all(3),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-          decoration: BoxDecoration(color: const Color(0xFF22252C), borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-            const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text.rich(TextSpan(children: [
-                TextSpan(text: value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: color)),
-                if (unit.isNotEmpty) TextSpan(text: ' $unit', style: const TextStyle(fontSize: 13, color: Colors.white54)),
+                TextSpan(text: value, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: color)),
+                if (unit.isNotEmpty) TextSpan(text: ' $unit', style: const TextStyle(fontSize: 11, color: Glass.text3)),
               ])),
             ),
+            Text(label, style: const TextStyle(color: Glass.text3, fontSize: 11)),
           ]),
         ),
       );
 
   Widget _rideCard() {
     if (!ride.fresh) {
-      return _card('Sortie', [
-        Text(
-          obc.isClientConnected
-              ? 'En attente des données de RiderBike (version 0.3.9 ou plus).'
-              : 'Ouvrez RiderBike sur l’iPad, onglet Capteurs › Télécommande › Connecter (ou « Reconnecter tout »).',
-          style: const TextStyle(color: Colors.white54),
-        ),
-      ]);
+      return GlassCard(
+        warm: true,
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Sortie', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Text(
+            obc.isClientConnected
+                ? 'En attente des données de RiderBike (version 0.3.9 ou plus).'
+                : 'Ouvrez RiderBike sur l’iPad, onglet Capteurs › Télécommande › Connecter (ou « Reconnecter tout »).',
+            style: const TextStyle(color: Glass.text2),
+          ),
+        ]),
+      );
     }
     final r = ride;
     final status = r.paused
@@ -476,46 +584,71 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ? 'En attente du home trainer'
             : r.label;
     final remaining = r.workoutLeftS != null
-        ? _metric('Reste séance', formatClock(r.workoutLeftS!))
-        : _metric('Reste du tour', (r.lapLeftM / 1000).toStringAsFixed(2), unit: 'km');
-    return Card(
-      color: const Color(0xFF1A1C21),
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text(status, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-            if (r.blockLeftS != null)
-              Text('bloc ${formatClock(r.blockLeftS!)}', style: const TextStyle(fontSize: 15, color: Color(0xFFF3D37A))),
-          ]),
-          const SizedBox(height: 6),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${r.power}', style: const TextStyle(fontSize: 64, height: 1, fontWeight: FontWeight.w800)),
-            const Padding(padding: EdgeInsets.only(left: 6, bottom: 8), child: Text('W', style: TextStyle(fontSize: 20, color: Colors.white54))),
-            const Spacer(),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              if (r.erg) Text('cible ${r.targetW} W', style: const TextStyle(fontSize: 18, color: Color(0xFF7FC4F2))),
-              Text('moy. ${r.avgPower} W', style: const TextStyle(fontSize: 15, color: Colors.white54)),
+        ? _metric('reste séance', formatClock(r.workoutLeftS!))
+        : _metric('reste du tour', (r.lapLeftM / 1000).toStringAsFixed(2), unit: 'km');
+    final ring = r.courseReady ? r.lapFraction : 0.0;
+    return GlassCard(
+      warm: true,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          // Anneau : avancement du tour, puissance au centre.
+          SizedBox(
+            width: 128,
+            height: 128,
+            child: CustomPaint(
+              painter: RingPainter(ring),
+              child: Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: '${r.power}', style: const TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w700)),
+                    const TextSpan(text: ' W', style: TextStyle(fontSize: 15, color: Glass.text2)),
+                  ])),
+                  const SizedBox(height: 2),
+                  Text(r.erg ? 'cible ${r.targetW} W' : 'moy. ${r.avgPower} W', style: const TextStyle(fontSize: 11.5, color: Glass.text2)),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Glass.text2)),
+              if (r.blockLeftS != null)
+                Text('bloc ${formatClock(r.blockLeftS!)}', style: const TextStyle(fontSize: 13, color: Color(0xFFF3D37A))),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: r.speedKmh.toStringAsFixed(1), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, height: 1.1)),
+                  const TextSpan(text: ' km/h', style: TextStyle(fontSize: 14, color: Glass.text2)),
+                ])),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: formatClock(r.elapsedS), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, height: 1.1)),
+                  const TextSpan(text: '  temps', style: TextStyle(fontSize: 14, color: Glass.text2)),
+                ])),
+              ),
             ]),
-          ]),
-          const SizedBox(height: 6),
-          Row(children: [
-            _metric('Cadence', '${r.cadence}', unit: 'tr/min'),
-            _metric('Cardio', r.heartRate > 0 ? '${r.heartRate}' : '—', unit: 'bpm', color: const Color(0xFFF2A3B3)),
-            _metric('Vitesse', r.speedKmh.toStringAsFixed(1), unit: 'km/h'),
-          ]),
-          Row(children: [
-            _metric('Rapport', r.erg ? 'ERG' : '${r.gear}', unit: r.erg ? '' : '${r.ring}×${r.cog}'),
-            _metric('Pente', '${r.grade >= 0 ? '+' : ''}${r.grade.toStringAsFixed(1)}', unit: '%', color: gradeColor(r.grade)),
-            _metric('Temps', formatClock(r.elapsedS)),
-          ]),
-          Row(children: [
-            _metric('Distance', (r.distanceM / 1000).toStringAsFixed(2), unit: 'km'),
-            remaining,
-          ]),
+          ),
         ]),
-      ),
+        const SizedBox(height: 6),
+        Row(children: [
+          _metric('cadence', '${r.cadence}', unit: 'tr/min'),
+          _metric('cardio', r.heartRate > 0 ? '${r.heartRate}' : '—', unit: 'bpm', color: const Color(0xFFF2A3B3)),
+          _metric('pente', '${r.grade >= 0 ? '+' : ''}${r.grade.toStringAsFixed(1)}', unit: '%', color: gradeColor(r.grade)),
+        ]),
+        Row(children: [
+          _metric('rapport', r.erg ? 'ERG' : '${r.gear}', unit: r.erg ? '' : '${r.ring}×${r.cog}'),
+          _metric('distance', (r.distanceM / 1000).toStringAsFixed(2), unit: 'km'),
+          remaining,
+        ]),
+      ]),
     );
   }
 

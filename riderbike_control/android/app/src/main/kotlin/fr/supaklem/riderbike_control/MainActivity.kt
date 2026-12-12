@@ -66,6 +66,12 @@ class MainActivity : FlutterActivity() {
                         startActivity(i)
                         result.success(true)
                     }
+                    // Lecture en cours (Spotify) : voir MediaBridge.
+                    "mediaAccess" -> result.success(MediaBridge.hasAccess(this))
+                    "openMediaAccess" -> { MediaBridge.openAccess(this); result.success(true) }
+                    "mediaState" -> result.success(MediaBridge.state(this))
+                    "mediaArt" -> result.success(MediaBridge.art(this))
+                    "mediaCmd" -> result.success(MediaBridge.command(this, call.argument<String>("cmd") ?: ""))
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {

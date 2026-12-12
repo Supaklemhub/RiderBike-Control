@@ -1,5 +1,10 @@
 # Journal des versions — RiderBike Control
 
+## 0.4.0 — 2026-12-12
+- Nouveau thème « verre » : fond dégradé chaud, cartes translucides floutées, anneau d'avancement du tour avec la puissance au centre, boutons ronds en haut.
+- Tout tient sur un écran : chiffres regroupés, profil et carte plus compacts, boutons − / + moins hauts.
+- **Musique** : encart avec le titre en cours (Spotify ou autre lecteur), pochette, ⏮ ⏯ ⏭ et bouton pour ouvrir Spotify. Il faut autoriser une fois l'« accès aux notifications » (bouton Autoriser) : Android donne alors la musique en cours, sans compte ni clé.
+
 ## 0.3.0 — 2026-12-12
 - Écran principal consacré à la sortie : chiffres, **profil du dénivelé** (coloré selon la pente, position et altitude) et **carte** du parcours avec la position, boutons − / +, état des liaisons sur une ligne.
 - Réglages à part (icône ⚙ en haut) : Zwift Click et réglage des boutons, applis pilotées, batterie, journal.
