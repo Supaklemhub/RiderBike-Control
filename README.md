@@ -1,3 +1,5 @@
+> **Fork personnel — RiderBike Control.** Ce dépôt est un fork de BikeControl (Jonas Bark, GPL v3). L'appli personnelle **RiderBike Control** se trouve dans le dossier [`riderbike_control/`](riderbike_control/README.md) ; le reste du dépôt est le projet d'origine, inchangé.
+
 # BikeControl (formerly SwiftControl)
 
 <img src="logo.jpg" alt="BikeControl Logo"/>

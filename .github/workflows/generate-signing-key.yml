@@ -1,0 +1,61 @@
+# RiderBike Control — génération unique de la clé de signature Android.
+#
+# Lancé à la main uniquement. Génère un keystore (RSA 4096, 30 ans) avec un
+# mot de passe aléatoire et l'enregistre dans les secrets du dépôt. Rien n'est
+# affiché, aucun artefact n'est créé, tout fichier temporaire est supprimé.
+# Refuse de s'exécuter si la clé existe déjà.
+# Nécessite le secret SECRETS_ADMIN_TOKEN (jeton à grain fin, ce dépôt
+# uniquement, permission « Secrets : lecture et écriture »), à supprimer ensuite.
+name: Générer la clé de signature (une seule fois)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keygen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Générer et enregistrer la clé
+        env:
+          GH_TOKEN: ${{ secrets.SECRETS_ADMIN_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::Le secret SECRETS_ADMIN_TOKEN est absent."
+            exit 1
+          fi
+          if ! names=$(gh secret list -R "$REPO" --json name --jq '.[].name' 2>/dev/null); then
+            echo "::error::Le jeton SECRETS_ADMIN_TOKEN ne permet pas de lire les secrets du dépôt."
+            exit 1
+          fi
+          if printf '%s\n' "$names" | grep -qx RBC_KEYSTORE_B64; then
+            echo "::error::La clé existe déjà (RBC_KEYSTORE_B64) : refus de l'écraser."
+            exit 1
+          fi
+
+          umask 077
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+
+          PASS="$(openssl rand -hex 32)"
+          echo "::add-mask::$PASS"
+          ALIAS="riderbikecontrol"
+
+          keytool -genkeypair -noprompt \
+            -keystore "$WORK/rbc.p12" -storetype PKCS12 \
+            -storepass "$PASS" -keypass "$PASS" \
+            -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10950 \
+            -dname "CN=RiderBike Control" > /dev/null 2>&1
+
+          base64 -w0 "$WORK/rbc.p12" > "$WORK/rbc.b64"
+          gh secret set RBC_KEYSTORE_B64 -R "$REPO" < "$WORK/rbc.b64" > /dev/null
+          printf '%s' "$PASS" | gh secret set RBC_KEYSTORE_PASSWORD -R "$REPO" > /dev/null
+          printf '%s' "$PASS" | gh secret set RBC_KEY_PASSWORD -R "$REPO" > /dev/null
+          printf '%s' "$ALIAS" | gh secret set RBC_KEY_ALIAS -R "$REPO" > /dev/null
+
+          unset PASS
+          echo "Clé créée et enregistrée dans les secrets du dépôt."

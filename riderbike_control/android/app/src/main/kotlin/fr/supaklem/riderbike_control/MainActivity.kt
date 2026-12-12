@@ -1,0 +1,51 @@
+// RiderBike Control — pont vers les fonctions Android (service, batterie).
+// Licence GPL v3.
+package fr.supaklem.riderbike_control
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rbc/system").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "startService" -> {
+                        val i = Intent(this, RbForegroundService::class.java)
+                        i.putExtra("text", call.argument<String>("text") ?: "Manettes actives")
+                        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+                        result.success(true)
+                    }
+                    "updateService" -> {
+                        RbForegroundService.update(this, call.argument<String>("text") ?: "")
+                        result.success(true)
+                    }
+                    "stopService" -> {
+                        stopService(Intent(this, RbForegroundService::class.java))
+                        result.success(true)
+                    }
+                    "isIgnoringBattery" -> {
+                        val pm = getSystemService(POWER_SERVICE) as PowerManager
+                        result.success(pm.isIgnoringBatteryOptimizations(packageName))
+                    }
+                    "requestIgnoreBattery" -> {
+                        val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                        i.data = Uri.parse("package:$packageName")
+                        startActivity(i)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("ERR", e.message, null)
+            }
+        }
+    }
+}

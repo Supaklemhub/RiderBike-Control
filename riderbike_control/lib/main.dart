@@ -1,0 +1,427 @@
+// RiderBike Control — écran unique.
+//
+// Application dérivée de BikeControl (https://github.com/OpenBikeControl/bikecontrol),
+// Copyright (C) Jonas Bark. Distribuée sous licence GPL v3 (voir LICENSE à la
+// racine du dépôt).
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'click/click_manager.dart';
+import 'core/hub.dart';
+import 'core/log.dart';
+import 'out/mywhoosh_link.dart';
+import 'out/obc_peripheral.dart';
+import 'version.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const RbcApp());
+}
+
+class RbcApp extends StatelessWidget {
+  const RbcApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'RiderBike Control',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFFF6A1A), brightness: Brightness.dark),
+        scaffoldBackgroundColor: const Color(0xFF0E0F12),
+        useMaterial3: true,
+      ),
+      home: const HomePage(),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  static const _system = MethodChannel('rbc/system');
+
+  final log = AppLog();
+  late final hub = Hub(log);
+  late final clicks = ClickManager(hub, log, _refresh);
+  late final whoosh = MyWhooshLink(log, _refresh);
+  late final obc = ObcPeripheral(log, _refresh);
+
+  SharedPreferences? _prefs;
+  bool _whooshOn = true;
+  bool _obcOn = true;
+  bool _batteryOk = true;
+  bool _ready = false;
+  String _phoneIp = '…';
+  String _lastNotif = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    hub.outputs.addAll([whoosh, obc]);
+    hub.addListener(_refresh);
+    log.addListener(_refresh);
+    log.add('RiderBike Control $appVersion');
+    _init();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkBattery();
+      _loadIp();
+    }
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    setState(() {});
+    _updateNotification();
+  }
+
+  Future<void> _init() async {
+    _prefs = await SharedPreferences.getInstance();
+    _whooshOn = _prefs!.getBool('whoosh') ?? true;
+    _obcOn = _prefs!.getBool('obc') ?? true;
+    clicks.leftEnabled = _prefs!.getBool('left') ?? false;
+    clicks.verbose = _prefs!.getBool('verbose') ?? false;
+
+    final statuses = await [
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+      Permission.bluetoothAdvertise,
+      Permission.locationWhenInUse,
+      Permission.notification,
+    ].request();
+    final refused = statuses.entries
+        .where((e) => e.key != Permission.notification && e.key != Permission.locationWhenInUse)
+        .where((e) => !e.value.isGranted)
+        .map((e) => e.key.toString().split('.').last)
+        .toList();
+    if (refused.isNotEmpty) log.add('Permissions refusées : ${refused.join(', ')}');
+
+    try {
+      await _system.invokeMethod('startService', {'text': 'Démarrage…'});
+    } catch (e) {
+      log.add('Service de premier plan impossible : $e');
+    }
+    await _checkBattery();
+    await _loadIp();
+
+    await clicks.start();
+    if (_whooshOn) await whoosh.start();
+    if (_obcOn) await obc.start();
+    setState(() => _ready = true);
+  }
+
+  Future<void> _checkBattery() async {
+    try {
+      final ok = await _system.invokeMethod<bool>('isIgnoringBattery') ?? true;
+      if (mounted) setState(() => _batteryOk = ok);
+    } catch (_) {}
+  }
+
+  Future<void> _loadIp() async {
+    final ips = <String>[];
+    try {
+      for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+        for (final a in i.addresses) {
+          if (!a.isLoopback) ips.add(a.address);
+        }
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _phoneIp = ips.isEmpty ? 'pas de Wi-Fi' : ips.join(', '));
+  }
+
+  void _updateNotification() {
+    final parts = <String>[
+      'Droit ${clicks.right.state.label}',
+      if (clicks.leftEnabled) 'Gauche ${clicks.left.state.label}',
+      if (whoosh.isClientConnected) 'MyWhoosh OK',
+      if (obc.isClientConnected) 'RiderBike OK',
+    ];
+    final text = parts.join(' · ');
+    if (text == _lastNotif) return;
+    _lastNotif = text;
+    _system.invokeMethod('updateService', {'text': text}).catchError((Object _) => null);
+  }
+
+  Future<void> _setPref(String key, bool value) async => _prefs?.setBool(key, value);
+
+  // ---------------------------------------------------------------- écran
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('RiderBike Control'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(child: Text('v$appVersion', style: const TextStyle(color: Colors.white54))),
+          ),
+        ],
+      ),
+      body: !_ready
+          ? const Center(child: CircularProgressIndicator())
+          : SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  if (!_batteryOk) _batteryCard(),
+                  _shiftPad(),
+                  const SizedBox(height: 8),
+                  _lastPressCard(),
+                  _clicksCard(),
+                  _appsCard(),
+                  _logCard(),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Dérivé de BikeControl (Jonas Bark), licence GPL v3. Usage personnel.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _card(String title, List<Widget> children) => Card(
+        color: const Color(0xFF1A1C21),
+        margin: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              ...children,
+            ],
+          ),
+        ),
+      );
+
+  Widget _batteryCard() => Card(
+        color: const Color(0xFF4A2A10),
+        margin: const EdgeInsets.only(bottom: 10),
+        child: ListTile(
+          leading: const Icon(Icons.battery_alert, color: Colors.orangeAccent),
+          title: const Text('Optimisation de batterie active'),
+          subtitle: const Text('Android peut couper les manettes écran éteint. Autorisez RiderBike Control à fonctionner sans restriction.'),
+          trailing: FilledButton(
+            onPressed: () => _system.invokeMethod('requestIgnoreBattery'),
+            child: const Text('Autoriser'),
+          ),
+        ),
+      );
+
+  Widget _bigButton(String label, RbAction action, Color color) => Expanded(
+        child: SizedBox(
+          height: 120,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: color,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              hub.tap(action);
+            },
+            child: Text(label, style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w700, color: Colors.white)),
+          ),
+        ),
+      );
+
+  Widget _smallButton(String label, RbAction action) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: OutlinedButton(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              hub.tap(action);
+            },
+            child: Text(label),
+          ),
+        ),
+      );
+
+  Widget _shiftPad() => Column(
+        children: [
+          Row(
+            children: [
+              _bigButton('−', RbAction.shiftDown, const Color(0xFF2B4C7E)),
+              const SizedBox(width: 12),
+              _bigButton('+', RbAction.shiftUp, const Color(0xFFD2551B)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _smallButton('◀ Gauche', RbAction.steerLeft),
+              _smallButton('Demi-tour', RbAction.uturn),
+              _smallButton('Droite ▶', RbAction.steerRight),
+            ],
+          ),
+        ],
+      );
+
+  Widget _lastPressCard() => _card('Dernier bouton', [
+        Text(hub.lastPress, style: const TextStyle(fontSize: 18)),
+        Text('${hub.pressCount} appuis depuis le lancement', style: const TextStyle(color: Colors.white54)),
+      ]);
+
+  Widget _status(LinkState s) {
+    final color = switch (s) {
+      LinkState.connected => Colors.greenAccent,
+      LinkState.connecting || LinkState.searching => Colors.amberAccent,
+      LinkState.lost => Colors.redAccent,
+      LinkState.off => Colors.white38,
+    };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(Icons.circle, size: 12, color: color),
+      const SizedBox(width: 6),
+      Text(s.label),
+    ]);
+  }
+
+  Widget _sideRow(ClickSide side) {
+    final details = <String>[
+      if (side.battery != null) 'batterie ${side.battery} %',
+      if (side.reconnects > 0) '${side.reconnects} reconnexion(s)',
+      if (side.resets > 0) '${side.resets} redémarrage(s)',
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(side.name, style: const TextStyle(fontSize: 15)),
+              if (details.isNotEmpty) Text(details.join(' · '), style: const TextStyle(color: Colors.white54, fontSize: 13)),
+            ]),
+          ),
+          _status(side.state),
+        ],
+      ),
+    );
+  }
+
+  Widget _clicksCard() => _card('Zwift Click v2', [
+        _sideRow(clicks.right),
+        const Text('+ : vitesse +   ·   B : vitesse −   ·   A, Y, Z : valider, menu, retour',
+            style: TextStyle(color: Colors.white54, fontSize: 13)),
+        const Divider(height: 20),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Utiliser aussi le côté gauche'),
+          subtitle: const Text('Expérimental : Zwift le verrouille, il est redémarré automatiquement (coupure brève).'),
+          value: clicks.leftEnabled,
+          onChanged: (v) async {
+            await clicks.setLeftEnabled(v);
+            await _setPref('left', v);
+          },
+        ),
+        if (clicks.leftEnabled) _sideRow(clicks.left),
+      ]);
+
+  Widget _appsCard() => _card('Applis pilotées', [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('MyWhoosh (MyWhoosh Link)'),
+          subtitle: Text(!whoosh.isRunning
+              ? 'Arrêté'
+              : whoosh.isClientConnected
+                  ? 'Connecté à MyWhoosh (${whoosh.clientAddress})'
+                  : 'En attente de MyWhoosh · téléphone $_phoneIp, port ${MyWhooshLink.port}'),
+          value: _whooshOn,
+          onChanged: (v) async {
+            setState(() => _whooshOn = v);
+            await _setPref('whoosh', v);
+            v ? await whoosh.start() : await whoosh.stop();
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('RiderBike (OpenBikeControl Bluetooth)'),
+          subtitle: Text(!obc.isRunning
+              ? 'Arrêté'
+              : obc.isClientConnected
+                  ? 'Connecté${obc.appName != null ? ' à ${obc.appName}' : ''}'
+                  : 'Visible en Bluetooth sous « ${ObcPeripheral.localName} »'),
+          value: _obcOn,
+          onChanged: (v) async {
+            setState(() => _obcOn = v);
+            await _setPref('obc', v);
+            v ? await obc.start() : await obc.stop();
+          },
+        ),
+      ]);
+
+  Widget _logCard() {
+    final lines = log.lines.reversed.take(150).toList();
+    return _card('Journal', [
+      Row(children: [
+        Expanded(
+          child: SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Trames détaillées'),
+            value: clicks.verbose,
+            onChanged: (v) async {
+              setState(() => clicks.verbose = v);
+              await _setPref('verbose', v);
+            },
+          ),
+        ),
+        IconButton(
+          tooltip: 'Copier le journal',
+          icon: const Icon(Icons.copy),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: log.text));
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Journal copié')));
+            }
+          },
+        ),
+        IconButton(
+          tooltip: 'Effacer',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => setState(log.lines.clear),
+        ),
+      ]),
+      Container(
+        height: 260,
+        width: double.infinity,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(8)),
+        child: ListView.builder(
+          itemCount: lines.length,
+          itemBuilder: (_, i) => Text(
+            lines[i],
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Colors.white70),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
