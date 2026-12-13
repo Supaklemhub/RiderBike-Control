@@ -1,5 +1,9 @@
 # Journal des versions — RiderBike Control
 
+## 0.4.2 — 2026-12-13
+- Bouton **Arrêter** en haut pendant une sortie : après confirmation, RiderBike termine et enregistre la sortie (il faut RiderBike 0.5.10).
+- Page **Bravo** à la fin de la sortie : durée, distance, puissance moyenne et normalisée, dénivelé, dépense, charge, FC moyenne, puis « Enregistrer la sortie sur Intervals.icu ? » : **Oui** par défaut (envoi automatique à la fin du décompte), ou Non. On peut répondre sur le téléphone ou sur l'iPad.
+
 ## 0.4.1 — 2026-12-13
 - Mode paysage : liaisons et boutons du haut sur une seule ligne, puis trois colonnes : les chiffres (réduits pour tenir en entier), le dénivelé avec la carte et la musique, et les gros boutons + / − en hauteur à droite (gauche, demi-tour, droite dessous). Le portrait ne change pas.
 

@@ -22,11 +22,17 @@ enum RbAction {
   intensityUp('Intensité +', 0x30),
   intensityDown('Intensité −', 0x31),
   pause('Pause', 0x33),
-  uturn('Demi-tour', 0x37);
+  uturn('Demi-tour', 0x37),
+  // Extension RiderBike (hors protocole), boutons de l'écran seulement.
+  endRide('Terminer la sortie', 0x40, mappable: false),
+  saveYes('Enregistrer : oui', 0x41, mappable: false),
+  saveNo('Enregistrer : non', 0x42, mappable: false);
 
-  const RbAction(this.label, this.obcId);
+  const RbAction(this.label, this.obcId, {this.mappable = true});
   final String label;
   final int obcId;
+  /// Proposée dans le choix des actions des boutons du Click.
+  final bool mappable;
 }
 
 /// Une destination des appuis (MyWhoosh Link, OpenBikeControl…).

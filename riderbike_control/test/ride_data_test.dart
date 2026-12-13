@@ -57,4 +57,30 @@ void main() {
     r.apply([0x04, 2, 0xE8, 0x03, 0x00, 0x20, 0x03, 0xB0, 0x04, 0x34, 0x12]);
     expect(r.courseReady, isTrue);
   });
+
+  test('bilan de fin de sortie (0x07)', () {
+    final r = RideData();
+    // 3725 s, 30 450 m, 182 W, NP 195 W, 678 kJ, 412 m, 64 TSS, 141 bpm, question, 12 s.
+    expect(r.apply([0x07, 0x8D, 0x0E, 0x00, 0xF2, 0x76, 0x00, 182, 0, 195, 0, 0xA6, 0x02, 0x9C, 0x01, 64, 0, 141, 0, 12]), isTrue);
+    final s = r.summary!;
+    expect(s.durationS, 3725);
+    expect(s.distanceM, 30450);
+    expect(s.avgPower, 182);
+    expect(s.normalizedPower, 195);
+    expect(s.kJ, 678);
+    expect(s.ascentM, 412);
+    expect(s.tss, 64);
+    expect(s.avgHr, 141);
+    expect(s.status, SendStatus.question);
+    expect(s.leftS, 12);
+    expect(r.showSummary, isTrue);
+    r.closeSummary();
+    expect(r.showSummary, isFalse);
+    // Même sortie, nouvel état : reste fermée.
+    r.apply([0x07, 0x8D, 0x0E, 0x00, 0xF2, 0x76, 0x00, 182, 0, 195, 0, 0xA6, 0x02, 0x9C, 0x01, 0xFF, 0xFF, 0, 2, 0]);
+    expect(r.showSummary, isFalse);
+    expect(r.summary!.tss, isNull);
+    expect(r.summary!.avgHr, isNull);
+    expect(r.summary!.status, SendStatus.sent);
+  });
 }

@@ -256,7 +256,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             : SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                  child: _isLandscape(context) ? _landscape() : Column(
+                  child: ride.showSummary ? _congrats() : _isLandscape(context) ? _landscape() : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _header(),
@@ -309,6 +309,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ]);
 
   List<Widget> _headerActions() => [
+        if (ride.fresh && ride.riding && !ride.showSummary) ...[_stopButton(), const SizedBox(width: 8)],
         Text('v$appVersion', style: const TextStyle(color: Glass.text3, fontSize: 12)),
         const SizedBox(width: 8),
         GlassIconButton(icon: Icons.tune, tooltip: 'Réglages et journal', badge: !_batteryOk, onTap: _openSettings),
@@ -602,6 +603,176 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       );
 
+  // ---------------------------------------------------------------- fin de sortie
+
+  /// « Arrêter » : terminer la sortie sur RiderBike (après confirmation).
+  Widget _stopButton() => Material(
+        color: const Color(0xFFE5484D).withValues(alpha: 0.85),
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: _confirmStop,
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.stop_rounded, size: 20, color: Colors.white),
+              SizedBox(width: 4),
+              Text('Arrêter', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
+            ]),
+          ),
+        ),
+      );
+
+  Future<void> _confirmStop() async {
+    HapticFeedback.mediumImpact();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1C1A1F),
+        title: const Text('Terminer la sortie ?'),
+        content: Text('La sortie (${formatClock(ride.elapsedS)}, ${(ride.distanceM / 1000).toStringAsFixed(1)} km) sera enregistrée sur RiderBike.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continuer à rouler')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE5484D)),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Terminer'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      log.add('Fin de sortie demandée');
+      await hub.tap(RbAction.endRide);
+    }
+  }
+
+  /// Page « Bravo » : bilan de la sortie et envoi vers Intervals.icu (Oui par défaut).
+  Widget _congrats() {
+    final s = ride.summary!;
+    Widget tile(String label, String value, String unit) => Expanded(
+          child: Container(
+            margin: const EdgeInsets.all(4),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            ),
+            child: Column(children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+                  if (unit.isNotEmpty) TextSpan(text: ' $unit', style: const TextStyle(fontSize: 12, color: Glass.text3)),
+                ])),
+              ),
+              const SizedBox(height: 2),
+              Text(label, style: const TextStyle(fontSize: 11.5, color: Glass.text3)),
+            ]),
+          ),
+        );
+    final asking = s.status == SendStatus.question || s.status == SendStatus.failed;
+    final message = switch (s.status) {
+      SendStatus.question => '',
+      SendStatus.sending => 'Envoi vers Intervals.icu…',
+      SendStatus.sent => '✓ Enregistrée sur Intervals.icu',
+      SendStatus.failed => 'Envoi impossible : réessayer ?',
+      SendStatus.declined => 'Non enregistrée sur Intervals.icu (possible plus tard depuis Mes sorties sur RiderBike).',
+      SendStatus.noKey => 'Clé Intervals.icu absente dans RiderBike : sortie gardée sur l’iPad.',
+    };
+    final landscape = _isLandscape(context);
+    final tiles = [
+      tile('Durée', formatClock(s.durationS), ''),
+      tile('Distance', (s.distanceM / 1000).toStringAsFixed(1), 'km'),
+      tile('Puissance moy.', '${s.avgPower}', 'W'),
+      tile('Puissance norm.', '${s.normalizedPower}', 'W'),
+      tile('Dénivelé', '${s.ascentM}', 'm'),
+      tile('Dépense', '${s.kJ}', 'kJ'),
+      tile('Charge', s.tss?.toString() ?? '—', 'TSS'),
+      tile('FC moyenne', s.avgHr?.toString() ?? '—', 'bpm'),
+    ];
+    final per = landscape ? 4 : 2;
+    return SingleChildScrollView(
+      child: GlassCard(
+        warm: true,
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Center(child: Text('🏆', style: TextStyle(fontSize: 40))),
+          const SizedBox(height: 4),
+          Center(
+            child: ShaderMask(
+              shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFA477), Color(0xFFF3D37A)]).createShader(r),
+              child: const Text('Bravo !', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: Colors.white)),
+            ),
+          ),
+          if (ride.label.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(ride.label, textAlign: TextAlign.center, style: const TextStyle(color: Glass.text2)),
+            ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < tiles.length; i += per) Row(children: tiles.sublist(i, i + per)),
+          const SizedBox(height: 14),
+          if (asking) ...[
+            const Text('Enregistrer la sortie sur Intervals.icu ?', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                flex: 3,
+                child: SizedBox(
+                  height: 58,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF08A5D),
+                      foregroundColor: const Color(0xFF1A1110),
+                      shape: const StadiumBorder(),
+                      side: BorderSide(color: const Color(0xFFFFA477).withValues(alpha: 0.6), width: 3),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      hub.tap(RbAction.saveYes);
+                    },
+                    child: Text(
+                      s.status == SendStatus.failed ? 'Réessayer' : 'Oui, enregistrer (${s.leftS} s)',
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 58,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(shape: const StadiumBorder(), foregroundColor: Colors.white),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      hub.tap(RbAction.saveNo);
+                    },
+                    child: const Text('Non', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+            ]),
+          ],
+          if (message.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(message, textAlign: TextAlign.center, style: TextStyle(color: s.status == SendStatus.failed ? const Color(0xFFF3D37A) : Glass.text2, fontSize: 15)),
+          ],
+          const SizedBox(height: 14),
+          Center(
+            child: TextButton(
+              onPressed: ride.closeSummary,
+              child: const Text('Fermer', style: TextStyle(fontSize: 16)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------- données de la sortie
 
   Widget _metric(String label, String value, {String unit = '', Color? color}) => Expanded(
@@ -795,7 +966,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       value: clicks.mapping[b],
                       items: [
                         const DropdownMenuItem<RbAction?>(value: null, child: Text('Aucune action')),
-                        for (final a in RbAction.values) DropdownMenuItem<RbAction?>(value: a, child: Text(a.label)),
+                        for (final a in RbAction.values.where((a) => a.mappable)) DropdownMenuItem<RbAction?>(value: a, child: Text(a.label)),
                       ],
                       onChanged: (a) {
                         setState(() => clicks.mapping[b] = a);

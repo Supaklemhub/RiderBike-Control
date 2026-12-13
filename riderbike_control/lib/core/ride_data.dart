@@ -12,7 +12,8 @@ import 'package:flutter/foundation.dart';
 ///      (1 pause, 2 sortie en cours, 4 pas de home trainer) ;
 /// 0x02 cumuls : temps s u24, distance m u24, puissance moyenne u16, reste du tour m u16,
 ///      reste du bloc s u16 (0xFFFF = aucun), reste de la séance s u24 (0xFFFFFF = aucun) ;
-/// 0x03 libellé UTF-8.
+/// 0x03 libellé UTF-8 ;
+/// 0x07 bilan de la sortie terminée (voir [RideSummary]).
 class RideData extends ChangeNotifier {
   int power = 0;
   int cadence = 0;
@@ -34,6 +35,18 @@ class RideData extends ChangeNotifier {
   int? workoutLeftS;
   String label = '';
   DateTime? updatedAt;
+
+  /// Bilan de la dernière sortie terminée (page « Bravo »), null s'il n'y en a pas.
+  RideSummary? summary;
+  /// L'utilisateur a fermé la page « Bravo » de ce bilan.
+  bool summaryClosed = false;
+
+  bool get showSummary => summary != null && !summaryClosed;
+
+  void closeSummary() {
+    summaryClosed = true;
+    notifyListeners();
+  }
 
   // Parcours (profil et carte), points régulièrement espacés en distance.
   int courseLength = 0;
@@ -123,6 +136,24 @@ class RideData extends ChangeNotifier {
             mapZ[i] = i16(4 + j * 4).toDouble();
           }
         }
+      case 0x07:
+        if (v.length < 20) return false;
+        final tss = u16(15);
+        final s = RideSummary(
+          durationS: u24(1),
+          distanceM: u24(4),
+          avgPower: u16(7),
+          normalizedPower: u16(9),
+          kJ: u16(11),
+          ascentM: u16(13),
+          tss: tss == 0xffff ? null : tss,
+          avgHr: v[17] == 0 ? null : v[17],
+          status: v[18] < SendStatus.values.length ? SendStatus.values[v[18]] : SendStatus.question,
+          leftS: v[19],
+        );
+        // Nouvelle sortie : la page « Bravo » s'ouvre de nouveau.
+        if (summary == null || summary!.durationS != s.durationS || summary!.distanceM != s.distanceM) summaryClosed = false;
+        summary = s;
       default:
         return false;
     }
@@ -130,6 +161,35 @@ class RideData extends ChangeNotifier {
     notifyListeners();
     return true;
   }
+}
+
+/// État de l'envoi vers Intervals.icu (même ordre que SEND_STATUS dans RiderBike).
+enum SendStatus { question, sending, sent, failed, declined, noKey }
+
+class RideSummary {
+  const RideSummary({
+    required this.durationS,
+    required this.distanceM,
+    required this.avgPower,
+    required this.normalizedPower,
+    required this.kJ,
+    required this.ascentM,
+    this.tss,
+    this.avgHr,
+    required this.status,
+    required this.leftS,
+  });
+  final int durationS;
+  final int distanceM;
+  final int avgPower;
+  final int normalizedPower;
+  final int kJ;
+  final int ascentM;
+  final int? tss;
+  final int? avgHr;
+  final SendStatus status;
+  /// Secondes avant l'envoi automatique (Oui par défaut).
+  final int leftS;
 }
 
 /// 3725 → « 1:02:05 », 125 → « 2:05 ».
