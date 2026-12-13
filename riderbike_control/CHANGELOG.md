@@ -1,5 +1,11 @@
 # Journal des versions — RiderBike Control
 
+## 0.4.3 — 2026-12-13
+- Trois nouvelles actions pour les boutons libres du Click (Réglages › boutons), il faut RiderBike 0.5.16 :
+  - **Terminer la sortie (appui long)** : RiderBike demande « Terminer la sortie ? », un nouvel appui valide.
+  - **Pause café (appui long)** : RiderBike propose une pause de 3 min (une par heure entamée), un nouvel appui la lance ; pendant la pause, un appui reprend plus tôt. Le chrono continue, la position reste figée, la reprise est automatique au bout du compte à rebours.
+  - **Caméra suivante** : change de vue à chaque appui.
+
 ## 0.4.2 — 2026-12-13
 - Bouton **Arrêter** en haut pendant une sortie : après confirmation, RiderBike termine et enregistre la sortie (il faut RiderBike 0.5.10).
 - Page **Bravo** à la fin de la sortie : durée, distance, puissance moyenne et normalisée, dénivelé, dépense, charge, FC moyenne, puis « Enregistrer la sortie sur Intervals.icu ? » : **Oui** par défaut (envoi automatique à la fin du décompte), ou Non. On peut répondre sur le téléphone ou sur l'iPad.

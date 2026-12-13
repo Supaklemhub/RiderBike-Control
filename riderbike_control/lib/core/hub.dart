@@ -26,7 +26,12 @@ enum RbAction {
   // Extension RiderBike (hors protocole), boutons de l'écran seulement.
   endRide('Terminer la sortie', 0x40, mappable: false),
   saveYes('Enregistrer : oui', 0x41, mappable: false),
-  saveNo('Enregistrer : non', 0x42, mappable: false);
+  saveNo('Enregistrer : non', 0x42, mappable: false),
+  // Extension RiderBike pour les boutons libres du Click (il faut RiderBike 0.5.16).
+  // Appui long : RiderBike propose ; appui suivant : il valide.
+  endHold('Terminer la sortie (appui long)', 0x43),
+  coffee('Pause café (appui long)', 0x44),
+  camera('Caméra suivante', 0x45);
 
   const RbAction(this.label, this.obcId, {this.mappable = true});
   final String label;
