@@ -256,7 +256,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             : SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                  child: Column(
+                  child: _isLandscape(context) ? _landscape() : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _header(),
@@ -305,12 +305,73 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Expanded(
           child: Text('RiderBike Control', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
         ),
+        ..._headerActions(),
+      ]);
+
+  List<Widget> _headerActions() => [
         Text('v$appVersion', style: const TextStyle(color: Glass.text3, fontSize: 12)),
         const SizedBox(width: 8),
         GlassIconButton(icon: Icons.tune, tooltip: 'Réglages et journal', badge: !_batteryOk, onTap: _openSettings),
         const SizedBox(width: 8),
         GlassIconButton(icon: Icons.power_settings_new, tooltip: 'Quitter', color: const Color(0xFFFF8A80), onTap: _quit),
-      ]);
+      ];
+
+  bool _isLandscape(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return size.width > size.height;
+  }
+
+  /// Paysage : liaisons et boutons du haut sur une ligne, puis trois colonnes :
+  /// chiffres (réduits pour tenir), dénivelé + carte + musique, et boutons − / + en hauteur.
+  Widget _landscape() {
+    final course = ride.fresh && ride.courseReady;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [Expanded(child: _statusStrip()), const SizedBox(width: 8), ..._headerActions()]),
+      const SizedBox(height: 6),
+      Expanded(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            flex: 5,
+            child: LayoutBuilder(
+              builder: (context, box) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topCenter,
+                child: SizedBox(width: box.maxWidth, child: _rideCard()),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 4,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (course) ...[_profileCard(), const SizedBox(height: 8)],
+              Expanded(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (course) ...[Expanded(child: _mapCard()), const SizedBox(width: 8)],
+                  Expanded(child: _mediaCard()),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 150,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _shiftButton('+', RbAction.shiftUp, const [Color(0xFFE0703F), Color(0xFF9C3B2A)])),
+              const SizedBox(height: 8),
+              Expanded(child: _shiftButton('−', RbAction.shiftDown, const [Color(0xFF34445E), Color(0xFF232B3A)])),
+              const SizedBox(height: 6),
+              Row(children: [
+                _smallButton('◀', RbAction.steerLeft),
+                _smallButton('⟲', RbAction.uturn),
+                _smallButton('▶', RbAction.steerRight),
+              ]),
+            ]),
+          ),
+        ]),
+      ),
+    ]);
+  }
 
   /// Réglages, applis pilotées et journal : page à part.
   void _openSettings() {
@@ -479,25 +540,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
 
   Widget _bigButton(String label, RbAction action, List<Color> colors) => Expanded(
-        child: SizedBox(
-          height: 70,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(22),
-                onTap: () {
-                  HapticFeedback.mediumImpact();
-                  hub.tap(action);
-                },
-                child: Center(child: Text(label, style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w600, color: Colors.white))),
-              ),
-            ),
+        child: SizedBox(height: 70, child: _shiftButton(label, action, colors)),
+      );
+
+  Widget _shiftButton(String label, RbAction action, List<Color> colors) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () {
+              HapticFeedback.mediumImpact();
+              hub.tap(action);
+            },
+            child: Center(child: Text(label, style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w600, color: Colors.white))),
           ),
         ),
       );
@@ -511,6 +571,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               foregroundColor: Glass.accent2,
               side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
               padding: const EdgeInsets.symmetric(vertical: 6),
+              minimumSize: const Size(0, 34),
             ),
             onPressed: () {
               HapticFeedback.selectionClick();

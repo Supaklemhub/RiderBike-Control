@@ -1,5 +1,8 @@
 # Journal des versions — RiderBike Control
 
+## 0.4.1 — 2026-12-13
+- Mode paysage : liaisons et boutons du haut sur une seule ligne, puis trois colonnes : les chiffres (réduits pour tenir en entier), le dénivelé avec la carte et la musique, et les gros boutons + / − en hauteur à droite (gauche, demi-tour, droite dessous). Le portrait ne change pas.
+
 ## 0.4.0 — 2026-12-12
 - Nouveau thème « verre » : fond dégradé chaud, cartes translucides floutées, anneau d'avancement du tour avec la puissance au centre, boutons ronds en haut.
 - Tout tient sur un écran : chiffres regroupés, profil et carte plus compacts, boutons − / + moins hauts.
