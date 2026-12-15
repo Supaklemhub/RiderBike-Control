@@ -21,6 +21,7 @@ import 'out/mywhoosh_link.dart';
 import 'out/obc_peripheral.dart';
 import 'core/media.dart';
 import 'ui/course_views.dart';
+import 'ui/sat_map.dart';
 import 'ui/glass.dart';
 import 'version.dart';
 
@@ -432,7 +433,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ProfilePainter(ride),
       );
 
-  Widget _mapCard() => GlassCard(padding: const EdgeInsets.all(8), child: CustomPaint(painter: MapPainter(ride), child: const SizedBox.expand()));
+  Widget _mapCard() => GlassCard(padding: const EdgeInsets.all(6), child: SatMap(ride, log: log.add));
 
   /// Musique en cours (Spotify ou autre lecteur) : titre, pochette, commandes.
   Widget _mediaCard() {

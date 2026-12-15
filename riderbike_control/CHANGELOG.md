@@ -1,5 +1,10 @@
 # Journal des versions — RiderBike Control
 
+## 0.5.0 — 2026-12-15
+- **Carte satellite** du parcours, comme dans RiderBike (il faut RiderBike 0.8.21) : photo aérienne IGN autour de toi (environ 2 km de côté, nord en haut), tracé coloré selon la pente, flèche dans le sens de la marche et noms des villages et lieux-dits.
+- **Toucher la carte** : bascule entre la vue rapprochée et le parcours entier. Le choix est gardé.
+- **Téléchargement** : la photo et les noms viennent d'Internet (site de RiderBike et IGN). Sans réseau, ou sur la boucle inventée, la carte habituelle reste affichée.
+
 ## 0.4.3 — 2026-12-13
 - Trois nouvelles actions pour les boutons libres du Click (Réglages › boutons), il faut RiderBike 0.5.16 :
   - **Terminer la sortie (appui long)** : RiderBike demande « Terminer la sortie ? », un nouvel appui valide.

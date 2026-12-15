@@ -13,7 +13,8 @@ import 'package:flutter/foundation.dart';
 /// 0x02 cumuls : temps s u24, distance m u24, puissance moyenne u16, reste du tour m u16,
 ///      reste du bloc s u16 (0xFFFF = aucun), reste de la séance s u24 (0xFFFFFF = aucun) ;
 /// 0x03 libellé UTF-8 ;
-/// 0x07 bilan de la sortie terminée (voir [RideSummary]).
+/// 0x07 bilan de la sortie terminée (voir [RideSummary]) ;
+/// 0x08 identifiant du parcours réel (UTF-8), pour la carte satellite (RiderBike 0.8.21).
 class RideData extends ChangeNotifier {
   int power = 0;
   int cadence = 0;
@@ -56,6 +57,8 @@ class RideData extends ChangeNotifier {
   List<double?> altitudes = const [];
   List<double?> mapX = const [];
   List<double?> mapZ = const [];
+  /// Identifiant du parcours réel (`public/parcours/<id>/` de RiderBike), vide sinon.
+  String courseId = '';
 
   /// Toutes les trames du parcours sont arrivées.
   bool get courseReady =>
@@ -115,6 +118,7 @@ class RideData extends ChangeNotifier {
         if (hash != courseHash || n != altitudes.length || len != courseLength) {
           courseHash = hash;
           courseLength = len;
+          courseId = '';
           altitudes = List<double?>.filled(n, null);
           mapX = List<double?>.filled(n, null);
           mapZ = List<double?>.filled(n, null);
@@ -154,6 +158,8 @@ class RideData extends ChangeNotifier {
         // Nouvelle sortie : la page « Bravo » s'ouvre de nouveau.
         if (summary == null || summary!.durationS != s.durationS || summary!.distanceM != s.distanceM) summaryClosed = false;
         summary = s;
+      case 0x08:
+        courseId = utf8.decode(v.sublist(1), allowMalformed: true);
       default:
         return false;
     }
