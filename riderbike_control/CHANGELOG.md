@@ -1,5 +1,10 @@
 # Journal des versions — RiderBike Control
 
+## 0.6.0 — 2026-12-17
+- **Guidon** (Réglages › Guidon) : avec le téléphone fixé au guidon, le gyroscope mesure l'angle du guidon et l'envoie à RiderBike. Tourner le guidon déplace le cycliste sur la route (il faut RiderBike 0.8.59).
+- L'angle s'affiche dans la bande du haut ; un toucher sur « Guidon » le recentre. Il revient aussi de lui-même vers 0 en une trentaine de secondes, contre la dérive du gyroscope.
+- Désactivé par défaut.
+
 ## 0.5.1 — 2026-12-17
 - **Carte satellite** : au large, là où l'IGN n'a pas de photo, la zone n'est plus blanche. Elle est repeinte de la couleur de la mer voisine.
 - **Paysage** : avec un parcours, la musique passe sous les chiffres, ce qui supprime le vide qu'il y avait sous eux. La carte prend toute la hauteur de la colonne du milieu.

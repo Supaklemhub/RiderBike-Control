@@ -17,6 +17,7 @@ import 'click/zwift_protocol.dart' show ClickButton;
 import 'core/hub.dart';
 import 'core/log.dart';
 import 'core/ride_data.dart';
+import 'core/steer.dart';
 import 'out/mywhoosh_link.dart';
 import 'out/obc_peripheral.dart';
 import 'core/media.dart';
@@ -73,6 +74,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   SharedPreferences? _prefs;
   bool _whooshOn = true;
   bool _obcOn = true;
+  // Guidon (0.6.0) : gyroscope du téléphone fixé au guidon → angle envoyé à RiderBike.
+  bool _steerOn = false;
+  double _steerDeg = 0;
+  Timer? _steerTimer;
+  final _steerSender = SteerSender();
   bool _batteryOk = true;
   bool _ready = false;
   String _phoneIp = '…';
@@ -143,6 +149,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _prefs = await SharedPreferences.getInstance();
     _whooshOn = _prefs!.getBool('whoosh') ?? true;
     _obcOn = _prefs!.getBool('obc') ?? true;
+    _steerOn = _prefs!.getBool('steer') ?? false;
     clicks.leftEnabled = _prefs!.getBool('left') ?? false;
     clicks.verbose = _prefs!.getBool('verbose') ?? false;
     whoosh.verbose = clicks.verbose;
@@ -178,6 +185,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await clicks.start();
     if (_whooshOn) await whoosh.start();
     if (_obcOn) await obc.start();
+    if (_steerOn) await _startSteer();
     setState(() => _ready = true);
   }
 
@@ -206,9 +214,54 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       await clicks.stop();
       await whoosh.stop();
+      if (_steerOn) await _stopSteer();
       await obc.stop();
     } catch (_) {}
     await _system.invokeMethod('quit').catchError((Object _) => null);
+  }
+
+  /// Guidon : lecture de l'angle toutes les 50 ms, envoi à RiderBike quand il change.
+  Future<void> _startSteer() async {
+    final ok = await _system.invokeMethod<bool>('steerStart').catchError((Object _) => false) ?? false;
+    if (!ok) {
+      log.add('Guidon : pas de gyroscope utilisable sur ce téléphone');
+      setState(() => _steerOn = false);
+      await _setPref('steer', false);
+      return;
+    }
+    log.add('Guidon : gyroscope actif');
+    _steerSender.reset();
+    _steerTimer?.cancel();
+    _steerTimer = Timer.periodic(const Duration(milliseconds: 50), (_) async {
+      final a = await _system.invokeMethod<double>('steerAngle').catchError((Object _) => null);
+      if (a == null) return;
+      final shown = _steerDeg.round();
+      _steerDeg = a;
+      if (obc.isClientConnected) {
+        final st = _steerSender.next(a, DateTime.now().millisecondsSinceEpoch);
+        if (st != null) await obc.sendSteer(st).catchError((Object _) {});
+      }
+      if (a.round() != shown && mounted) {
+        setState(() {});
+        _tick.value++;
+      }
+    });
+  }
+
+  Future<void> _stopSteer() async {
+    _steerTimer?.cancel();
+    _steerTimer = null;
+    // Guidon remis droit chez RiderBike avant de couper.
+    if (obc.isClientConnected) await obc.sendSteer(steerState(0)).catchError((Object _) {});
+    await _system.invokeMethod('steerStop').catchError((Object _) => null);
+    log.add('Guidon : gyroscope arrêté');
+  }
+
+  Future<void> _recenterSteer() async {
+    await _system.invokeMethod('steerRecenter').catchError((Object _) => null);
+    _steerDeg = 0;
+    log.add('Guidon recentré');
+    if (mounted) setState(() {});
   }
 
   Future<void> _checkBattery() async {
@@ -392,6 +445,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 _lastPressCard(),
                 _clicksCard(),
                 _appsCard(),
+                _steerCard(),
                 _logCard(),
                 const SizedBox(height: 8),
                 const Text(
@@ -415,6 +469,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         GlassChip(label: 'Click', dot: dot(clicks.right.state == LinkState.connected)),
         GlassChip(label: 'RiderBike', dot: dot(obc.isClientConnected, off: !_obcOn)),
         GlassChip(label: 'MyWhoosh', dot: dot(whoosh.isClientConnected, off: !_whooshOn)),
+        // Guidon : toucher = recentrer.
+        if (_steerOn)
+          GestureDetector(
+            onTap: _recenterSteer,
+            child: GlassChip(label: 'Guidon ${_steerDeg.round()}° · recentrer', dot: dot(obc.isClientConnected)),
+          ),
         if (hub.lastPress != '—') Text('  ${hub.lastPress}', style: const TextStyle(color: Glass.text3, fontSize: 12)),
       ]),
     );
@@ -1029,6 +1089,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             await _setPref('obc', v);
             v ? await obc.start() : await obc.stop();
           },
+        ),
+      ]);
+
+  Widget _steerCard() => _card('Guidon (gyroscope)', [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Diriger avec le guidon'),
+          subtitle: Text(_steerOn
+              ? 'Angle : ${_steerDeg.round()}° · ${obc.isClientConnected ? 'envoyé à RiderBike' : 'RiderBike non connecté'}'
+              : 'Téléphone fixé au guidon : tourner le guidon déplace le cycliste sur la route dans RiderBike.'),
+          value: _steerOn,
+          onChanged: (v) async {
+            setState(() => _steerOn = v);
+            await _setPref('steer', v);
+            v ? await _startSteer() : await _stopSteer();
+          },
+        ),
+        if (_steerOn)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _recenterSteer,
+              icon: const Icon(Icons.center_focus_strong),
+              label: const Text('Recentrer (guidon droit)'),
+            ),
+          ),
+        const Text(
+          'Recentrez guidon droit au départ. Le gyroscope dérive lentement : l’angle revient de lui-même vers 0 en une trentaine de secondes.',
+          style: TextStyle(color: Colors.white54, fontSize: 12),
         ),
       ]);
 

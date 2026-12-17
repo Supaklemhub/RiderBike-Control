@@ -52,6 +52,7 @@ class MainActivity : FlutterActivity() {
                     }
                     // Quitter : arrête le service (et sa notification) puis ferme l'appli.
                     "quit" -> {
+                        SteerSensor.stop()
                         stopService(Intent(this, RbForegroundService::class.java))
                         result.success(true)
                         finishAndRemoveTask()
@@ -72,6 +73,11 @@ class MainActivity : FlutterActivity() {
                     "mediaState" -> result.success(MediaBridge.state(this))
                     "mediaArt" -> result.success(MediaBridge.art(this))
                     "mediaCmd" -> result.success(MediaBridge.command(this, call.argument<String>("cmd") ?: ""))
+                    // Guidon (0.6.0) : gyroscope du téléphone fixé au guidon, voir SteerSensor.
+                    "steerStart" -> result.success(SteerSensor.start(this))
+                    "steerStop" -> { SteerSensor.stop(); result.success(true) }
+                    "steerRecenter" -> { SteerSensor.recenter(); result.success(true) }
+                    "steerAngle" -> result.success(if (SteerSensor.running) SteerSensor.angle else null)
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {

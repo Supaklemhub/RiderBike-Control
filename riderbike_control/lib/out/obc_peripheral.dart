@@ -174,6 +174,15 @@ class ObcPeripheral implements Output {
     onChange();
   }
 
+  /// Guidon (0.6.0) : bouton analogique 0x46, état 2–255 (voir `core/steer.dart`).
+  Future<void> sendSteer(int state) async {
+    if (!isClientConnected) return;
+    await UniversalBlePeripheral.updateCharacteristicValue(
+      characteristicId: ObcIds.buttonState,
+      value: Uint8List.fromList([0x01, 0x46, state]),
+    );
+  }
+
   @override
   Future<void> send(RbAction action, {required bool down}) async {
     await UniversalBlePeripheral.updateCharacteristicValue(

@@ -23,9 +23,11 @@ Appli Android minimale (Flutter) dans le sous-dossier `riderbike_control/` du fo
 - Les workflows hérités (build, metadata, patch, web) ne se déclenchent pas sur nos fichiers (web.yml ne surveille que lib/**, etc.).
 
 - 0.5.1 : `lib/core/nodata.dart` (`fillNoData`, testé, même calcul que `src/app/nodata.ts` de RiderBike 0.8.27) : zones presque blanches reliées au bord de la photo IGN (hors couverture, le WMS renvoie du blanc opaque même en PNG) repeintes de la médiane de la mer voisine, halo JPEG compris ; `_seaFilled` dans `sat_map.dart` (rawRgba → `decodeImageFromPixels`). Paysage avec parcours : `_mediaCard` (132 px) sous `_rideCard`, `_mapCard` sur toute la colonne du milieu.
+- 0.6.0 : guidon. `SteerSensor.kt` (TYPE_GYROSCOPE · TYPE_GRAVITY = rotation autour de la verticale, indépendante de la fixation ; intégrée en degrés, positif à droite, retour vers 0 en 30 s ; méthodes `steerStart`/`steerStop`/`steerRecenter`/`steerAngle` du canal `rbc/system`). `lib/core/steer.dart` (testé) : bouton analogique OpenBikeControl 0x46, état = 128 + 3 × angle (2–255), `SteerSender` (nouvel état au plus toutes les 80 ms, au moins un envoi par seconde). `ObcPeripheral.sendSteer`. Préférence `steer` (faux par défaut), `_steerCard` dans Réglages, puce « Guidon » (toucher = recentrer). Même codage que `src/app/steer.ts` de RiderBike 0.8.59.
 
 ## Non vérifié sur le matériel
 - Encart musique (0.4.0) : accès aux notifications, commandes Spotify ; tenue de l'écran sur le Pixel 8 Pro.
 - Tenue de connexion du Click droit sur 30 min, écran éteint.
 - Découverte du téléphone par MyWhoosh sur l'iPad (même Wi-Fi).
 - Redémarrage du côté gauche.
+- Guidon (0.6.0) : sens (droite = positif), dérive et ressenti, téléphone sur le guidon du home trainer.

@@ -1,2 +1,2 @@
 // Numéro de version affiché dans l'appli. À garder identique à pubspec.yaml.
-const appVersion = '0.5.1';
+const appVersion = '0.6.0';
