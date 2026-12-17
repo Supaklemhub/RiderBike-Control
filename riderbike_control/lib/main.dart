@@ -332,27 +332,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(height: 6),
       Expanded(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // 0.5.1 : avec un parcours, la musique passe sous les chiffres (plus de vide sous la carte des
+          // chiffres) et la carte satellite prend toute la hauteur de la colonne du milieu.
           Expanded(
             flex: 5,
-            child: LayoutBuilder(
-              builder: (context, box) => FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.topCenter,
-                child: SizedBox(width: box.maxWidth, child: _rideCard()),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(width: box.maxWidth, child: _rideCard()),
+                  ),
+                ),
               ),
-            ),
+              if (course) ...[const SizedBox(height: 8), SizedBox(height: 132, child: _mediaCard())],
+            ]),
           ),
           const SizedBox(width: 8),
           Expanded(
             flex: 4,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (course) ...[_profileCard(), const SizedBox(height: 8)],
-              Expanded(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (course) ...[Expanded(child: _mapCard()), const SizedBox(width: 8)],
-                  Expanded(child: _mediaCard()),
-                ]),
-              ),
+              Expanded(child: course ? _mapCard() : _mediaCard()),
             ]),
           ),
           const SizedBox(width: 8),

@@ -1,5 +1,9 @@
 # Journal des versions — RiderBike Control
 
+## 0.5.1 — 2026-12-17
+- **Carte satellite** : au large, là où l'IGN n'a pas de photo, la zone n'est plus blanche. Elle est repeinte de la couleur de la mer voisine.
+- **Paysage** : avec un parcours, la musique passe sous les chiffres, ce qui supprime le vide qu'il y avait sous eux. La carte prend toute la hauteur de la colonne du milieu.
+
 ## 0.5.0 — 2026-12-15
 - **Carte satellite** du parcours, comme dans RiderBike (il faut RiderBike 0.8.21) : photo aérienne IGN autour de toi (environ 2 km de côté, nord en haut), tracé coloré selon la pente, flèche dans le sens de la marche et noms des villages et lieux-dits.
 - **Toucher la carte** : bascule entre la vue rapprochée et le parcours entier. Le choix est gardé.

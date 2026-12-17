@@ -22,6 +22,8 @@ Appli Android minimale (Flutter) dans le sous-dossier `riderbike_control/` du fo
 - Signature : secrets `RBC_KEYSTORE_B64`, `RBC_KEYSTORE_PASSWORD`, `RBC_KEY_ALIAS`, `RBC_KEY_PASSWORD`, créés par `generate-signing-key.yml`. Jamais dans le dépôt.
 - Les workflows hérités (build, metadata, patch, web) ne se déclenchent pas sur nos fichiers (web.yml ne surveille que lib/**, etc.).
 
+- 0.5.1 : `lib/core/nodata.dart` (`fillNoData`, testé, même calcul que `src/app/nodata.ts` de RiderBike 0.8.27) : zones presque blanches reliées au bord de la photo IGN (hors couverture, le WMS renvoie du blanc opaque même en PNG) repeintes de la médiane de la mer voisine, halo JPEG compris ; `_seaFilled` dans `sat_map.dart` (rawRgba → `decodeImageFromPixels`). Paysage avec parcours : `_mediaCard` (132 px) sous `_rideCard`, `_mapCard` sur toute la colonne du milieu.
+
 ## Non vérifié sur le matériel
 - Encart musique (0.4.0) : accès aux notifications, commandes Spotify ; tenue de l'écran sur le Pixel 8 Pro.
 - Tenue de connexion du Click droit sur 30 min, écran éteint.

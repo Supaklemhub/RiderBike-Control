@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/course_geo.dart';
+import '../core/nodata.dart';
 import '../core/ride_data.dart';
 import 'course_views.dart';
 
@@ -42,6 +43,19 @@ Future<Uint8List> _get(String url) async {
 Future<ui.Image> _image(String url) async {
   final codec = await ui.instantiateImageCodec(await _get(url));
   return (await codec.getNextFrame()).image;
+}
+
+/// Photo IGN dont le blanc du large (hors couverture) est repeint couleur mer (0.5.1).
+Future<ui.Image> _seaFilled(ui.Image img) async {
+  final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+  if (data == null) return img;
+  final px = Uint8List.fromList(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+  if (fillNoData(px, img.width, img.height) == 0) return img;
+  final done = Completer<ui.Image>();
+  ui.decodeImageFromPixels(px, img.width, img.height, ui.PixelFormat.rgba8888, done.complete);
+  final out = await done.future;
+  img.dispose();
+  return out;
 }
 
 class SatMap extends StatefulWidget {
@@ -109,7 +123,7 @@ class _SatMapState extends State<SatMap> {
       if (!near && !tileBusy && _retryOk(tileFailedAt)) {
         tileBusy = true;
         final cx = p.x, cz = p.z;
-        _image(g.orthoUrl(cx, cz, _tile, _tilePx)).then((img) {
+        _image(g.orthoUrl(cx, cz, _tile, _tilePx)).then(_seaFilled).then((img) {
           tileBusy = false;
           if (!mounted || geo?.id != g.id) return;
           setState(() {
