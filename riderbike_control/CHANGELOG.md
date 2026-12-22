@@ -1,5 +1,8 @@
 # Journal des versions — RiderBike Control
 
+## 0.6.1 — 2026-12-22
+- Nouvelle icône d'application : le logo RiderBike (cycliste aux roues orange sur fond noir), la même que celle de RiderBike, à la place de l'icône Flutter par défaut.
+
 ## 0.6.0 — 2026-12-17
 - **Guidon** (Réglages › Guidon) : avec le téléphone fixé au guidon, le gyroscope mesure l'angle du guidon et l'envoie à RiderBike. Tourner le guidon déplace le cycliste sur la route (il faut RiderBike 0.8.59).
 - L'angle s'affiche dans la bande du haut ; un toucher sur « Guidon » le recentre. Il revient aussi de lui-même vers 0 en une trentaine de secondes, contre la dérive du gyroscope.
