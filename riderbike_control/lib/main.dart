@@ -23,6 +23,7 @@ import 'out/obc_peripheral.dart';
 import 'core/media.dart';
 import 'ui/course_views.dart';
 import 'ui/sat_map.dart';
+import 'ui/splash.dart';
 import 'ui/glass.dart';
 import 'version.dart';
 
@@ -44,7 +45,7 @@ class RbcApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF0E0F12),
         useMaterial3: true,
       ),
-      home: const HomePage(),
+      home: const SplashGate(child: HomePage()),
     );
   }
 }

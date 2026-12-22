@@ -1,5 +1,9 @@
 # Journal des versions — RiderBike Control
 
+## 0.6.2 — 2026-12-22
+- Icône refaite : fond noir sur toute la pastille et cycliste agrandi (Android ne la mettait plus dans un petit carré sur fond clair).
+- Ouverture : le logo animé de RiderBike (le cycliste pédale, les roues tournent) sur fond noir, puis fondu vers l'appli. Plus d'écran blanc au démarrage.
+
 ## 0.6.1 — 2026-12-22
 - Nouvelle icône d'application : le logo RiderBike (cycliste aux roues orange sur fond noir), la même que celle de RiderBike, à la place de l'icône Flutter par défaut.
 
