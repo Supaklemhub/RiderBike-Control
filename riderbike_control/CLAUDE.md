@@ -27,7 +27,10 @@ Appli Android minimale (Flutter) dans le sous-dossier `riderbike_control/` du fo
 - 0.6.1 : icône Android = `public/icone-512.png` de RiderBike (symbole sur #0b0b0e) réduite aux 5 tailles `mipmap-*/ic_launcher.png` (pas d'icône adaptative).
 - 0.6.2 : icône adaptative (`mipmap-anydpi-v26/ic_launcher.xml` : fond `@color/rbc_bg` #0B0B0E de `values/colors.xml`, premier plan `ic_launcher_foreground` = symbole à 62 % de la largeur ; l'ancienne icône carrée était réduite dans une pastille claire). `lib/ui/splash.dart` : `SplashGate` (enveloppe `HomePage`, construite tout de suite ; 1,7 s puis fondu 0,45 s ; apparition 0,7 s, halo qui respire) avec `assets/logo_anime.webp` (24 images à 30 i/s en boucle, rendues depuis `heroLogo` de RiderBike par Playwright, 560 px, 540 Ko). `values-v31/styles.xml` : écran de démarrage Android 12 sur fond noir, `launch_background` noir.
 
+- 0.7.0 : paroles (`lib/core/lyrics.dart` testé : LRCLIB `/api/search` par titre + artiste nettoyés, choix par durée, `parseLrc` ; `lib/ui/lyrics_view.dart`). Toucher la carte ou la pochette = paroles ; appui long sur la carte = parcours entier. Paroles jamais enregistrées (usage personnel, droits aux auteurs). Position de lecture extrapolée dans `MediaBridge.kt`.
+
 ## Non vérifié sur le matériel
+- Paroles (0.7.0) : recherche réelle sur lrclib.net (hôte injoignable depuis la session de développement), défilement sur le téléphone.
 - Encart musique (0.4.0) : accès aux notifications, commandes Spotify ; tenue de l'écran sur le Pixel 8 Pro.
 - Tenue de connexion du Click droit sur 30 min, écran éteint.
 - Découverte du téléphone par MyWhoosh sur l'iPad (même Wi-Fi).

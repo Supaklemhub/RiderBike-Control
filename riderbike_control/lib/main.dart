@@ -20,11 +20,13 @@ import 'core/ride_data.dart';
 import 'core/steer.dart';
 import 'out/mywhoosh_link.dart';
 import 'out/obc_peripheral.dart';
+import 'core/lyrics.dart';
 import 'core/media.dart';
 import 'ui/course_views.dart';
 import 'ui/sat_map.dart';
 import 'ui/splash.dart';
 import 'ui/glass.dart';
+import 'ui/lyrics_view.dart';
 import 'version.dart';
 
 void main() {
@@ -66,6 +68,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final whoosh = MyWhooshLink(log, _refresh);
   final ride = RideData();
   final media = MediaInfo();
+  late final lyrics = LyricsFinder(log: log.add);
+  /// Paroles affichées à la place de la carte (un toucher bascule).
+  bool _lyricsOn = false;
   late final obc = ObcPeripheral(log, _refresh, ride);
   Timer? _rideTimer;
   /// Prévient la page Réglages quand l'état change.
@@ -332,13 +337,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   const SizedBox(height: 8),
                                 ],
                                 SizedBox(
-                                  height: 150,
+                                  height: _lyricsOn ? 320 : 150,
                                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                                     if (ride.fresh && ride.courseReady) ...[
                                       Expanded(child: _mapCard()),
-                                      const SizedBox(width: 8),
+                                      if (!_lyricsOn) const SizedBox(width: 8),
                                     ],
-                                    Expanded(child: _mediaCard()),
+                                    if (!_lyricsOn) Expanded(child: _mediaCard())
+                                    else if (!(ride.fresh && ride.courseReady)) Expanded(child: _lyricsCard()),
                                   ]),
                                 ),
                               ]),
@@ -408,7 +414,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             flex: 4,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (course) ...[_profileCard(), const SizedBox(height: 8)],
-              Expanded(child: course ? _mapCard() : _mediaCard()),
+              Expanded(child: course ? _mapCard() : _lyricsOn ? _lyricsCard() : _mediaCard()),
             ]),
           ),
           const SizedBox(width: 8),
@@ -496,7 +502,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ProfilePainter(ride),
       );
 
-  Widget _mapCard() => GlassCard(padding: const EdgeInsets.all(6), child: SatMap(ride, log: log.add));
+  // La carte reste en vie sous les paroles : pas de nouveau téléchargement au retour.
+  Widget _mapCard() => Stack(fit: StackFit.expand, children: [
+        Offstage(offstage: _lyricsOn, child: GlassCard(padding: const EdgeInsets.all(6), child: SatMap(ride, log: log.add, onTap: _toggleLyrics))),
+        if (_lyricsOn) _lyricsCard(),
+      ]);
+
+  void _toggleLyrics() {
+    HapticFeedback.selectionClick();
+    setState(() => _lyricsOn = !_lyricsOn);
+  }
+
+  Widget _lyricsCard() => GlassCard(padding: const EdgeInsets.fromLTRB(10, 8, 10, 6), child: LyricsView(media, lyrics, onClose: _toggleLyrics));
 
   /// Musique en cours (Spotify ou autre lecteur) : titre, pochette, commandes.
   Widget _mediaCard() {
@@ -541,7 +558,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GestureDetector(behavior: HitTestBehavior.opaque, onTap: _toggleLyrics, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: SizedBox(
@@ -559,7 +576,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Text(m.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Glass.text2)),
             ]),
           ),
-        ]),
+        ])),
         const Spacer(),
         ClipRRect(
           borderRadius: BorderRadius.circular(2),

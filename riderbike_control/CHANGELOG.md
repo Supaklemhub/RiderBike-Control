@@ -1,5 +1,12 @@
 # Journal des versions — RiderBike Control
 
+## 0.7.0 — 2026-12-27
+- **Paroles** : toucher la carte affiche les paroles du titre en cours, un autre toucher ramène la carte. La ligne chantée est mise en avant quand les paroles sont minutées.
+- Toucher la pochette ou le titre de la musique ouvre aussi les paroles (sans parcours, ou carte absente).
+- La vue « parcours entier » de la carte passe à l'**appui long**.
+- Paroles fournies par LRCLIB (base communautaire) : seuls le titre et l'artiste lui sont envoyés ; tous les titres n'y sont pas. Internet nécessaire.
+- La barre de progression de la musique suit la position réelle.
+
 ## 0.6.2 — 2026-12-22
 - Icône refaite : fond noir sur toute la pastille et cycliste agrandi (Android ne la mettait plus dans un petit carré sur fond clair).
 - Ouverture : le logo animé de RiderBike (le cycliste pédale, les roues tournent) sur fond noir, puis fondu vers l'appli. Plus d'écran blanc au démarrage.

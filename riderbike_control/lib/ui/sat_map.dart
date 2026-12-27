@@ -59,7 +59,9 @@ Future<ui.Image> _seaFilled(ui.Image img) async {
 }
 
 class SatMap extends StatefulWidget {
-  const SatMap(this.ride, {super.key, this.log});
+  const SatMap(this.ride, {super.key, this.log, this.onTap});
+  /// Toucher la carte (paroles) ; l'appui long bascule entre vue rapprochée et parcours entier.
+  final VoidCallback? onTap;
   final RideData ride;
   /// Journal de l'appli (chargements, échecs).
   final void Function(String)? log;
@@ -155,7 +157,8 @@ class _SatMapState extends State<SatMap> {
     final ok = g != null && g.id == widget.ride.courseId;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: ok ? _toggle : null,
+      onTap: widget.onTap,
+      onLongPress: ok ? _toggle : null,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: CustomPaint(

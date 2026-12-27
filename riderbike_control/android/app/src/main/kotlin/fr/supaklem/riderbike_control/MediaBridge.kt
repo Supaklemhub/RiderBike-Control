@@ -12,6 +12,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import java.io.ByteArrayOutputStream
@@ -52,7 +53,11 @@ object MediaBridge {
             "title" to (m?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""),
             "artist" to (m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""),
             "playing" to (ps?.state == PlaybackState.STATE_PLAYING),
-            "position" to (ps?.position ?: 0L),
+            // La position date de la dernière mise à jour du lecteur : avancée jusqu'à maintenant.
+            "position" to (ps?.let {
+                val since = if (it.state == PlaybackState.STATE_PLAYING && it.lastPositionUpdateTime > 0) SystemClock.elapsedRealtime() - it.lastPositionUpdateTime else 0L
+                it.position + (since * it.playbackSpeed).toLong()
+            } ?: 0L),
             "duration" to (m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L),
         )
     }
